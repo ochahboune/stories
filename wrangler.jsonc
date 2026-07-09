@@ -7,17 +7,23 @@
 	"d1_databases": [
 		{
 			"binding": "DB",
-			"database_name": "my-emdash-site","database_id": "1eaca455-0fe5-499e-8701-2d5210268703",
+			"database_name": "my-emdash-site",
+			"database_id": "1eaca455-0fe5-499e-8701-2d5210268703",
 		},
 	],
 	"r2_buckets": [
 		{
 			"binding": "MEDIA",
-			"bucket_name": "stories-r2","preview_bucket_name": "stories-r2",
+			"bucket_name": "stories-r2",
+			"preview_bucket_name": "stories-r2",
 		},
 	],
-	// Worker Loader for plugin sandboxing
-
+	"kv_namespaces": [
+		{
+			"binding": "SESSION",
+			"id": "9333d42a827844ebab7d597a968a0ca6",
+		},
+	],
 	// Drives scheduled publishing, plugin cron, and maintenance (see src/worker.ts)
 	"triggers": {
 		"crons": ["* * * * *"],
