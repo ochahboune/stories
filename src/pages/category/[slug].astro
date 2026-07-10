@@ -1,13 +1,7 @@
 ---
-import {
-	getTerm,
-	getEmDashCollection,
-	getTermsForEntries,
-	decodeSlug,
-} from "emdash";
+import { getTerm, getEmDashCollection, decodeSlug } from "emdash";
 import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/PostCard.astro";
-import { getReadingTime } from "../../utils/reading-time";
 
 const slug = decodeSlug(Astro.params.slug);
 const term = slug ? await getTerm("category", slug) : null;
@@ -22,46 +16,33 @@ const { entries: posts, cacheHint } = await getEmDashCollection("posts", {
 });
 
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
-
-// Single batched query for tags on every post in this category, rather
-// than calling getEntryTerms() per post (which would be one round-trip
-// per post).
-const tagsByEntry = await getTermsForEntries(
-	"posts",
-	posts.map((p) => p.data.id),
-	"tag",
-);
-const filteredPosts = posts.map((post) => ({
-	post,
-	tags: tagsByEntry.get(post.data.id) ?? [],
-}));
 ---
 
-<Base title={`${term.label} posts`} description={`All posts in ${term.label}`}>
+<Base
+	title={`تصنيف: ${term.label}`}
+	description={`جميع القصص المنشورة ضمن تصنيف ${term.label}.`}
+>
 	<section class="archive-section">
 		<header class="archive-header">
-			<span class="archive-label">Category</span>
+			<span class="archive-label">تصنيف</span>
 			<h1 class="archive-title">{term.label}</h1>
 			<p class="archive-count">
-				{filteredPosts.length}
-				{filteredPosts.length === 1 ? "post" : "posts"}
+				{posts.length} قصة
 			</p>
 		</header>
 
 		{
-			filteredPosts.length === 0 ? (
-				<p class="no-posts">No posts in this category yet.</p>
+			posts.length === 0 ? (
+				<p class="no-posts">لا توجد قصص في هذا التصنيف بعد.</p>
 			) : (
-				<div class="posts-grid">
-					{filteredPosts.map(({ post, tags }) => (
+				<div class="story-grid">
+					{posts.map((post) => (
 						<PostCard
 							title={post.data.title}
 							excerpt={post.data.excerpt}
 							featuredImage={post.data.featured_image}
 							href={`/posts/${post.id}`}
 							date={post.data.publishedAt ?? undefined}
-							readingTime={getReadingTime(post.data.content)}
-							tags={tags.map((t) => ({ slug: t.slug, label: t.label }))}
 						/>
 					))}
 				</div>
@@ -73,11 +54,13 @@ const filteredPosts = posts.map((post) => ({
 <style>
 	.archive-section {
 		max-width: var(--wide-width);
-		margin: 0 auto;
-		padding: var(--spacing-12) var(--spacing-6);
+		margin-inline: auto;
+		padding-block: var(--spacing-12) var(--spacing-16);
+		padding-inline: var(--spacing-6);
 	}
 
 	.archive-header {
+		text-align: center;
 		margin-bottom: var(--spacing-12);
 		padding-bottom: var(--spacing-8);
 		border-bottom: 1px solid var(--color-border-subtle);
@@ -86,17 +69,15 @@ const filteredPosts = posts.map((post) => ({
 	.archive-label {
 		display: block;
 		font-size: var(--font-size-xs);
-		font-weight: 500;
+		font-weight: 700;
 		color: var(--color-brand);
-		text-transform: uppercase;
 		letter-spacing: var(--tracking-wider);
 		margin-bottom: var(--spacing-2);
 	}
 
 	.archive-title {
 		font-size: var(--font-size-4xl);
-		font-weight: var(--font-weight-display);
-		letter-spacing: var(--tracking-tight);
+		font-weight: 700;
 		margin-bottom: var(--spacing-2);
 	}
 
@@ -105,24 +86,26 @@ const filteredPosts = posts.map((post) => ({
 		color: var(--color-muted);
 	}
 
-	.posts-grid {
+	.story-grid {
 		display: grid;
-		grid-template-columns: repeat(3, 1fr);
-		gap: var(--spacing-12) var(--spacing-8);
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--spacing-8);
 	}
 
 	.no-posts {
+		text-align: center;
 		color: var(--color-muted);
 	}
 
-	@media (max-width: 900px) {
-		.posts-grid {
-			grid-template-columns: repeat(2, 1fr);
+	@media (max-width: 960px) {
+		.story-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+			gap: var(--spacing-6);
 		}
 	}
 
 	@media (max-width: 600px) {
-		.posts-grid {
+		.story-grid {
 			grid-template-columns: 1fr;
 		}
 	}

@@ -29,7 +29,8 @@ const { tags, class: className } = Astro.props;
 
   .tag {
     display: inline-block;
-    padding: var(--tag-padding-y) var(--spacing-3);
+    padding-block: var(--tag-padding-y);
+    padding-inline: var(--spacing-3);
     font-size: var(--font-size-sm);
     color: var(--color-text-secondary);
     background: var(--color-surface);
@@ -39,7 +40,7 @@ const { tags, class: className } = Astro.props;
   }
 
   .tag:hover {
-    color: var(--color-text);
-    background: var(--color-border);
+    color: var(--color-on-brand);
+    background: var(--color-brand);
   }
 </style>

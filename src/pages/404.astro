@@ -2,32 +2,42 @@
 import Base from "../layouts/Base.astro";
 ---
 
-<Base title="Page not found">
+<Base title="الصفحة غير موجودة">
 	<div class="not-found">
-		<h1>404</h1>
-		<p>The page you're looking for doesn't exist.</p>
-		<a href="/">Go back home</a>
+		<h1>٤٠٤</h1>
+		<p>الصفحة التي تبحث عنها غير موجودة أو أنها نُقلت.</p>
+		<a href="/" class="home-link">العودة إلى الرئيسية »</a>
 	</div>
 </Base>
 
 <style>
 	.not-found {
 		text-align: center;
-		padding: var(--spacing-24) var(--spacing-6);
+		padding-block: var(--spacing-24);
+		padding-inline: var(--spacing-6);
 	}
 
 	.not-found h1 {
 		font-size: var(--font-size-5xl);
-		margin-bottom: var(--spacing-2);
-		color: var(--color-border);
+		font-weight: 700;
+		margin-bottom: var(--spacing-4);
+		color: var(--color-brand);
 	}
 
 	.not-found p {
-		color: var(--color-muted);
-		margin-bottom: var(--spacing-6);
+		color: var(--color-text-secondary);
+		font-size: var(--font-size-lg);
+		margin-bottom: var(--spacing-8);
 	}
 
-	.not-found a {
-		color: var(--color-text);
+	.home-link {
+		font-size: var(--font-size-base);
+		font-weight: 700;
+		color: var(--color-brand);
+		text-decoration: none;
+	}
+
+	.home-link:hover {
+		color: var(--color-brand-hover);
 	}
 </style>

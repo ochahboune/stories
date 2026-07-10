@@ -35,52 +35,61 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
 <style>
 	.page-article {
-		max-width: var(--max-width);
-		margin: 0 auto;
-		padding: var(--spacing-16) var(--spacing-6) var(--spacing-16);
+		max-width: var(--content-width);
+		margin-inline: auto;
+		padding-block: var(--spacing-12) var(--spacing-16);
+		padding-inline: var(--spacing-6);
 	}
 
 	.page-header {
-		margin-bottom: var(--spacing-8);
+		margin-bottom: var(--spacing-10);
+		text-align: center;
 	}
 
 	.page-title {
 		font-size: clamp(var(--font-size-2xl), 4vw, var(--font-size-4xl));
-		font-weight: var(--font-weight-display);
+		font-weight: 700;
 		line-height: var(--leading-tight);
 	}
 
+	.page-content {
+		font-size: var(--font-size-lg);
+		line-height: var(--leading-relaxed);
+	}
+
 	.page-content :global(p) {
-		margin-bottom: 1.5em;
+		margin-bottom: 1.4em;
 	}
 
 	.page-content :global(h2) {
 		font-size: var(--font-size-2xl);
 		margin-top: 2em;
-		margin-bottom: 0.75em;
+		margin-bottom: 0.6em;
 	}
 
 	.page-content :global(h3) {
 		font-size: var(--font-size-xl);
-		margin-top: 1.75em;
+		margin-top: 1.8em;
 		margin-bottom: 0.5em;
 	}
 
 	.page-content :global(blockquote) {
-		margin: 1.5em 0;
-		padding-left: var(--spacing-6);
-		border-left: 3px solid var(--color-border);
-		color: var(--color-muted);
+		margin-block: 1.6em;
+		padding-inline-start: var(--spacing-6);
+		border-inline-start: 3px solid var(--color-brand);
+		color: var(--color-text-secondary);
 	}
 
 	.page-content :global(pre) {
-		margin: 1.5em 0;
+		margin-block: 1.6em;
 		padding: var(--spacing-4);
 		background: var(--color-surface);
 		border-radius: var(--radius);
 		overflow-x: auto;
 		font-family: var(--font-mono);
 		font-size: var(--font-size-sm);
+		direction: ltr;
+		text-align: start;
 	}
 
 	.page-content :global(code) {
@@ -89,6 +98,8 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 		background: var(--color-surface);
 		padding: 0.15em 0.3em;
 		border-radius: var(--radius);
+		direction: ltr;
+		unicode-bidi: isolate;
 	}
 
 	.page-content :global(pre code) {
@@ -99,10 +110,16 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 	.page-content :global(ul),
 	.page-content :global(ol) {
 		margin-bottom: 1.5em;
-		padding-left: var(--spacing-5);
+		padding-inline-start: var(--spacing-6);
 	}
 
 	.page-content :global(li) {
 		margin-bottom: 0.5em;
+	}
+
+	.page-content :global(a) {
+		color: var(--color-brand);
+		text-decoration: underline;
+		text-underline-offset: 3px;
 	}
 </style>
