@@ -67,7 +67,7 @@ const isLoggedIn = !!Astro.locals.user;
 ---
 
 <!doctype html>
-<html lang="ar" dir="rtl">
+<html lang="ar" dir="rtl" data-theme="dark">
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -276,18 +276,6 @@ const isLoggedIn = !!Astro.locals.user;
 
 				ul, ol {
 					padding: 0;
-				}
-
-				/*
-				 * data-theme is applied on <html> by the pre-hydration
-				 * script. Setting color-scheme flips which side of every
-				 * light-dark() token pair is used.
-				 */
-				:root[data-theme="light"] {
-					color-scheme: light;
-				}
-				:root[data-theme="dark"] {
-					color-scheme: dark;
 				}
 
 				html {
