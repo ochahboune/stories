@@ -42,22 +42,12 @@ const {
 	content,
 } = Astro.props;
 const { siteTitle, siteTagline, siteLogo } = resolveBlogSiteIdentity(await getSiteSettings());
-// If title already includes site title (from getSeoMeta), use as-is
 const fullTitle = title.includes(siteTitle) ? title : `${title} — ${siteTitle}`;
 
-// Fetch primary menu defined in seed
 const menu = await getMenu("primary");
-
-// Optional "social" menu. If a site defines a `social` menu in its seed,
-// it'll render in the footer's "Connect" column. Otherwise that column
-// just shows RSS, avoiding duplication with the "Navigate" column above.
 const socialMenu = await getMenu("social");
-
-// Fetch pages for footer
 const { entries: pages } = await getEmDashCollection("pages");
 
-// Build public page context for plugin contributions
-// SEO data is passed here and rendered securely by EmDashHead
 const pageCtx = createPublicPageContext({
 	Astro,
 	kind: content ? "content" : "custom",
@@ -73,7 +63,6 @@ const pageCtx = createPublicPageContext({
 	siteName: siteTitle,
 });
 
-// Check if user is logged in (for showing admin link)
 const isLoggedIn = !!Astro.locals.user;
 ---
 
@@ -82,19 +71,22 @@ const isLoggedIn = !!Astro.locals.user;
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<meta property="og:locale" content="ar_AR" />
 		<Font cssVariable="--font-body" preload />
 		<Font cssVariable="--font-mono" />
 		<title>{fullTitle}</title>
 		<EmDashHead page={pageCtx} />
 		<script is:inline>
-			// Apply an explicit theme choice immediately to prevent flash.
-			// With no cookie, color-scheme: light dark follows the OS.
+			// Apply theme before first paint. Dark is the default on a fresh
+			// visit; localStorage overrides. data-theme="light" flips the
+			// color-scheme so light-dark() token pairs invert.
 			(function () {
-				var c = document.cookie;
-				var i = c.indexOf("theme=");
-				var theme = i >= 0 ? c.slice(i + 6).split(";")[0] : null;
-				if (theme === "dark" || theme === "light") {
-					document.documentElement.classList.add(theme);
+				try {
+					var stored = localStorage.getItem("stories:theme");
+					var theme = stored === "light" ? "light" : "dark";
+					document.documentElement.setAttribute("data-theme", theme);
+				} catch (e) {
+					document.documentElement.setAttribute("data-theme", "dark");
 				}
 			})();
 		</script>
@@ -102,7 +94,7 @@ const isLoggedIn = !!Astro.locals.user;
 	<body>
 		<EmDashBodyStart page={pageCtx} />
 		<header class="site-header">
-			<nav class="nav">
+			<nav class="nav" aria-label="التنقل الرئيسي">
 				<a href="/" class="site-title">
 					{siteLogo
 						? <img src={siteLogo.url} alt={siteLogo.alt || siteTitle} class="site-logo-img" />
@@ -110,14 +102,6 @@ const isLoggedIn = !!Astro.locals.user;
 					}
 				</a>
 				<div class="nav-right">
-					<LiveSearch
-						placeholder="Search..."
-						class="site-search"
-						inputClass="site-search-input"
-						resultsClass="site-search-results"
-						resultClass="site-search-result"
-						collections={["posts", "pages"]}
-					/>
 					<div class="nav-links">
 						{
 							menu?.items.map((item) => (
@@ -127,14 +111,39 @@ const isLoggedIn = !!Astro.locals.user;
 							))
 						}
 					</div>
+					<LiveSearch
+						placeholder="ابحث..."
+						class="site-search"
+						inputClass="site-search-input"
+						resultsClass="site-search-results"
+						resultClass="site-search-result"
+						collections={["posts", "pages"]}
+					/>
+					<button
+						type="button"
+						class="theme-toggle"
+						id="theme-toggle"
+						aria-label="تبديل الوضع المظلم"
+						title="تبديل الوضع"
+					>
+						{/* Sun icon shown in dark mode (click to go light) */}
+						<svg class="theme-icon theme-icon-sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<circle cx="12" cy="12" r="4"></circle>
+							<path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"></path>
+						</svg>
+						{/* Moon icon shown in light mode (click to go dark) */}
+						<svg class="theme-icon theme-icon-moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+							<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+						</svg>
+					</button>
+					{
+						isLoggedIn && (
+							<a href="/_emdash/admin" class="nav-admin">
+								لوحة التحكم
+							</a>
+						)
+					}
 				</div>
-				{
-					isLoggedIn && (
-						<a href="/_emdash/admin" class="nav-admin">
-							Admin
-						</a>
-					)
-				}
 			</nav>
 		</header>
 
@@ -155,10 +164,10 @@ const isLoggedIn = !!Astro.locals.user;
 						<p class="footer-tagline">{siteTagline}</p>
 					</div>
 					<div class="footer-nav">
-						<h4 class="footer-heading">Navigate</h4>
+						<h4 class="footer-heading">تصفح</h4>
 						<ul class="footer-links">
-							<li><a href="/">Home</a></li>
-							<li><a href="/posts">All Posts</a></li>
+							<li><a href="/">الرئيسية</a></li>
+							<li><a href="/posts">جميع القصص</a></li>
 							{
 								pages.slice(0, 3).map((page) => (
 									<li>
@@ -171,7 +180,7 @@ const isLoggedIn = !!Astro.locals.user;
 						</ul>
 					</div>
 					<div class="footer-nav">
-						<h4 class="footer-heading">Connect</h4>
+						<h4 class="footer-heading">تواصل</h4>
 						<ul class="footer-links">
 							{
 								socialMenu?.items.map((item) => (
@@ -190,7 +199,7 @@ const isLoggedIn = !!Astro.locals.user;
 									</li>
 								))
 							}
-							<li><a href="/rss.xml">RSS Feed</a></li>
+							<li><a href="/rss.xml">خلاصة RSS</a></li>
 						</ul>
 					</div>
 					<div class="footer-widgets-section">
@@ -199,146 +208,56 @@ const isLoggedIn = !!Astro.locals.user;
 				</div>
 				<div class="footer-bottom">
 					<p class="footer-copyright">
-						Powered by <a href="https://emdashcms.com">EmDash</a>
+						مدعوم من <a href="https://emdashcms.com">EmDash</a>
 					</p>
-					<div class="theme-switcher">
-						<button
-							type="button"
-							class="theme-btn"
-							data-theme="light"
-							aria-label="Light mode"
-						>
-							<svg
-								width="16"
-								height="16"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								><circle cx="12" cy="12" r="5"></circle><line
-									x1="12"
-									y1="1"
-									x2="12"
-									y2="3"></line><line x1="12" y1="21" x2="12" y2="23"
-								></line><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"
-								></line><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"
-								></line><line x1="1" y1="12" x2="3" y2="12"></line><line
-									x1="21"
-									y1="12"
-									x2="23"
-									y2="12"></line><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"
-								></line><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"
-								></line></svg
-							>
-						</button>
-						<button
-							type="button"
-							class="theme-btn"
-							data-theme="dark"
-							aria-label="Dark mode"
-						>
-							<svg
-								width="16"
-								height="16"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"
-								></path></svg
-							>
-						</button>
-						<button
-							type="button"
-							class="theme-btn"
-							data-theme="system"
-							aria-label="System theme"
-						>
-							<svg
-								width="16"
-								height="16"
-								viewBox="0 0 24 24"
-								fill="none"
-								stroke="currentColor"
-								stroke-width="2"
-								stroke-linecap="round"
-								stroke-linejoin="round"
-								><rect x="2" y="3" width="20" height="14" rx="2" ry="2"
-								></rect><line x1="8" y1="21" x2="16" y2="21"></line><line
-									x1="12"
-									y1="17"
-									x2="12"
-									y2="21"></line></svg
-							>
-						</button>
-					</div>
 				</div>
 			</div>
 		</footer>
 
 		<script>
-			// Theme switcher
-			const THEME_REGEX = /theme=([^;]+)/;
-			const themeBtns =
-				document.querySelectorAll<HTMLButtonElement>(".theme-btn");
+			// Sun/moon toggle -- persists in localStorage, flips data-theme.
+			const btn = document.getElementById("theme-toggle");
 			const root = document.documentElement;
 
-			function setCookie(
-				name: string,
-				value: string,
-				maxAge: number = 31536000
-			) {
-				const secure = location.protocol === "https:" ? "; Secure" : "";
-				if (value === "") {
-					document.cookie = `${name}=; path=/; max-age=0; SameSite=Lax${secure}`;
-				} else {
-					document.cookie = `${name}=${value}; path=/; max-age=${maxAge}; SameSite=Lax${secure}`;
+			function apply(theme: "light" | "dark") {
+				root.setAttribute("data-theme", theme);
+				try {
+					localStorage.setItem("stories:theme", theme);
+				} catch (e) {
+					/* Storage may be blocked; theme still applies for this session. */
 				}
+				const isDark = theme === "dark";
+				btn?.setAttribute(
+					"aria-label",
+					isDark ? "تفعيل الوضع المضيء" : "تفعيل الوضع المظلم",
+				);
 			}
 
-			function setTheme(theme: string) {
-				if (theme === "system") {
-					setCookie("theme", "");
-					root.classList.remove("light", "dark");
-				} else {
-					setCookie("theme", theme);
-					root.classList.remove("light", "dark");
-					root.classList.add(theme);
+			// Set the initial aria-label to match the theme picked by the
+			// inline pre-hydration script.
+			apply(root.getAttribute("data-theme") === "light" ? "light" : "dark");
+
+			btn?.addEventListener("click", () => {
+				const next = root.getAttribute("data-theme") === "light" ? "dark" : "light";
+				apply(next);
+			});
+
+			// ⌘K / Ctrl+K to focus search
+			document.addEventListener("keydown", (e) => {
+				if ((e.metaKey || e.ctrlKey) && e.key === "k") {
+					e.preventDefault();
+					const searchInput = document.querySelector(
+						".site-search-input",
+					) as HTMLInputElement | null;
+					searchInput?.focus();
 				}
-				updateActiveBtn(theme);
-			}
-
-			function updateActiveBtn(theme: string) {
-				themeBtns.forEach((btn) => {
-					btn.classList.toggle("active", btn.dataset.theme === theme);
-				});
-			}
-
-			function getStoredTheme(): string {
-				const match = document.cookie.match(THEME_REGEX);
-				return match ? match[1] : "system";
-			}
-
-			// Initialize
-			const storedTheme = getStoredTheme();
-			setTheme(storedTheme);
-
-			themeBtns.forEach((btn) => {
-				btn.addEventListener("click", () => {
-					setTheme(btn.dataset.theme || "system");
-				});
 			});
 		</script>
 
 		<style is:global>
 			/*
-			 * Establish layer order: "base" has lower priority than unlayered
-			 * styles, so theme.css overrides always win regardless of source
-			 * order in the bundled CSS.
+			 * Layer order: unlayered styles beat @layer base, so theme.css
+			 * overrides always win regardless of source order in the bundle.
 			 */
 			@layer base;
 
@@ -350,43 +269,25 @@ const isLoggedIn = !!Astro.locals.user;
 				}
 
 				body,
-				h1,
-				h2,
-				h3,
-				h4,
-				h5,
-				h6,
-				p,
-				ul,
-				ol,
-				figure,
-				blockquote,
-				dl,
-				dd {
+				h1, h2, h3, h4, h5, h6,
+				p, ul, ol, figure, blockquote, dl, dd {
 					margin: 0;
 				}
 
-				ul,
-				ol {
+				ul, ol {
 					padding: 0;
 				}
 
 				/*
-				 * Design tokens live in src/styles/tokens.css. Colors are
-				 * defined with light-dark(); these rules pin the scheme when
-				 * the footer switcher sets an explicit choice. With no class,
-				 * color-scheme: light dark follows the OS preference. The
-				 * @supports guard keeps the toggle from forcing dark UA form
-				 * controls on browsers stuck on the plain-light fallback.
+				 * data-theme is applied on <html> by the pre-hydration
+				 * script. Setting color-scheme flips which side of every
+				 * light-dark() token pair is used.
 				 */
-				@supports (color: light-dark(#000, #fff)) {
-					:root.light {
-						color-scheme: light;
-					}
-
-					:root.dark {
-						color-scheme: dark;
-					}
+				:root[data-theme="light"] {
+					color-scheme: light;
+				}
+				:root[data-theme="dark"] {
+					color-scheme: dark;
 				}
 
 				html {
@@ -420,12 +321,7 @@ const isLoggedIn = !!Astro.locals.user;
 					display: block;
 				}
 
-				h1,
-				h2,
-				h3,
-				h4,
-				h5,
-				h6 {
+				h1, h2, h3, h4, h5, h6 {
 					font-family: var(--font-heading);
 					line-height: var(--leading-tight);
 					font-weight: var(--font-weight-heading);
@@ -449,7 +345,7 @@ const isLoggedIn = !!Astro.locals.user;
 				position: sticky;
 				top: 0;
 				z-index: 100;
-				background: color-mix(in srgb, var(--color-bg) 65%, transparent);
+				background: color-mix(in srgb, var(--color-bg) 78%, transparent);
 				backdrop-filter: blur(12px);
 				-webkit-backdrop-filter: blur(12px);
 				border-bottom: 1px solid var(--color-border-subtle);
@@ -461,16 +357,16 @@ const isLoggedIn = !!Astro.locals.user;
 				align-items: center;
 				max-width: var(--wide-width);
 				margin: 0 auto;
-				padding: var(--spacing-4) var(--spacing-6);
+				padding-block: var(--spacing-4);
+				padding-inline: var(--spacing-6);
 				height: var(--nav-height);
 			}
 
 			.site-title {
-				font-size: var(--font-size-lg);
-				font-weight: 600;
+				font-size: var(--font-size-xl);
+				font-weight: 700;
 				color: var(--color-text);
 				text-decoration: none;
-				letter-spacing: var(--tracking-snug);
 			}
 
 			.site-title:hover {
@@ -481,26 +377,28 @@ const isLoggedIn = !!Astro.locals.user;
 				height: 48px;
 				width: auto;
 				display: block;
-				margin: -8px 0;
+				margin-block: -8px;
 			}
 
 			.nav-right {
 				display: flex;
 				align-items: center;
-				gap: var(--spacing-6);
+				gap: var(--spacing-5);
 				margin-inline-start: auto;
 			}
 
 			.nav-links {
 				display: flex;
 				gap: var(--spacing-5);
-				font-size: var(--font-size-sm);
+				font-size: var(--font-size-base);
 			}
 
 			.nav-links a {
 				text-decoration: none;
 				color: var(--color-text);
+				font-weight: 600;
 				transition: color var(--transition-fast);
+				position: relative;
 			}
 
 			.nav-links a:hover {
@@ -527,13 +425,15 @@ const isLoggedIn = !!Astro.locals.user;
 
 			:global(.site-search-input) {
 				width: var(--search-input-width);
-				padding: var(--spacing-2) var(--spacing-3);
+				padding-block: var(--spacing-2);
+				padding-inline: var(--spacing-3);
 				font-family: var(--font-body);
 				font-size: var(--font-size-sm);
 				border: 1px solid var(--color-border);
 				border-radius: var(--radius);
-				background: var(--color-bg);
+				background: var(--color-bg-subtle);
 				color: var(--color-text);
+				text-align: start;
 				transition:
 					border-color var(--transition-fast),
 					box-shadow var(--transition-fast);
@@ -553,8 +453,7 @@ const isLoggedIn = !!Astro.locals.user;
 			:global(.site-search-results) {
 				position: absolute;
 				top: 100%;
-				left: 0;
-				right: 0;
+				inset-inline: 0;
 				margin-top: var(--spacing-2);
 				background: var(--color-bg);
 				border: 1px solid var(--color-border);
@@ -575,7 +474,8 @@ const isLoggedIn = !!Astro.locals.user;
 
 			:global(.site-search-result) {
 				display: block;
-				padding: var(--spacing-3) var(--spacing-4);
+				padding-block: var(--spacing-3);
+				padding-inline: var(--spacing-4);
 				text-decoration: none;
 				color: var(--color-text);
 				border-bottom: 1px solid var(--color-border-subtle);
@@ -595,7 +495,7 @@ const isLoggedIn = !!Astro.locals.user;
 
 			:global(.site-search-result .emdash-live-search-result-title) {
 				display: block;
-				font-weight: 500;
+				font-weight: 600;
 				font-size: var(--font-size-sm);
 			}
 
@@ -603,7 +503,6 @@ const isLoggedIn = !!Astro.locals.user;
 				display: block;
 				font-size: var(--font-size-xs);
 				color: var(--color-muted);
-				text-transform: uppercase;
 				letter-spacing: var(--tracking-wide);
 				margin-top: 2px;
 			}
@@ -617,8 +516,44 @@ const isLoggedIn = !!Astro.locals.user;
 			}
 
 			:global(.site-search-result .emdash-live-search-result-snippet mark) {
-				font-weight: 600;
+				font-weight: 700;
+				color: var(--color-brand);
+				background: transparent;
+			}
+
+			/* Sun/moon theme toggle */
+			.theme-toggle {
+				display: inline-flex;
+				align-items: center;
+				justify-content: center;
+				width: 36px;
+				height: 36px;
+				background: transparent;
+				border: 1px solid var(--color-border);
 				color: var(--color-text);
+				border-radius: var(--radius);
+				cursor: pointer;
+				transition:
+					background var(--transition-fast),
+					border-color var(--transition-fast),
+					color var(--transition-fast);
+			}
+
+			.theme-toggle:hover {
+				color: var(--color-brand);
+				border-color: var(--color-brand);
+			}
+
+			.theme-icon {
+				display: none;
+			}
+
+			:root[data-theme="dark"] .theme-icon-sun {
+				display: block;
+			}
+
+			:root[data-theme="light"] .theme-icon-moon {
+				display: block;
 			}
 
 			main {
@@ -629,12 +564,14 @@ const isLoggedIn = !!Astro.locals.user;
 			.site-footer {
 				background: var(--color-bg-subtle);
 				border-top: 1px solid var(--color-border-subtle);
+				margin-top: var(--spacing-16);
 			}
 
 			.footer-inner {
 				max-width: var(--wide-width);
-				margin: 0 auto;
-				padding: var(--spacing-16) var(--spacing-6) var(--spacing-8);
+				margin-inline: auto;
+				padding-block: var(--spacing-16) var(--spacing-8);
+				padding-inline: var(--spacing-6);
 			}
 
 			.footer-grid {
@@ -645,19 +582,18 @@ const isLoggedIn = !!Astro.locals.user;
 			}
 
 			.footer-brand {
-				max-width: 280px;
+				max-width: 320px;
 			}
 
 			.footer-logo {
-				font-size: var(--font-size-lg);
-				font-weight: 600;
+				font-size: var(--font-size-xl);
+				font-weight: 700;
 				color: var(--color-text);
 				text-decoration: none;
-				letter-spacing: var(--tracking-snug);
 			}
 
 			.footer-logo-img {
-				height: 24px;
+				height: 32px;
 				width: auto;
 			}
 
@@ -674,8 +610,7 @@ const isLoggedIn = !!Astro.locals.user;
 
 			.footer-heading {
 				font-size: var(--font-size-xs);
-				font-weight: 500;
-				text-transform: uppercase;
+				font-weight: 700;
 				letter-spacing: var(--tracking-wider);
 				color: var(--color-muted);
 				margin-bottom: var(--spacing-4);
@@ -697,7 +632,7 @@ const isLoggedIn = !!Astro.locals.user;
 			}
 
 			.footer-links a:hover {
-				color: var(--color-text);
+				color: var(--color-brand);
 			}
 
 			.footer-widgets-section :global(.widget-area) {
@@ -710,8 +645,7 @@ const isLoggedIn = !!Astro.locals.user;
 
 			.footer-widgets-section :global(.widget__title) {
 				font-size: var(--font-size-xs);
-				font-weight: 500;
-				text-transform: uppercase;
+				font-weight: 700;
 				letter-spacing: var(--tracking-wider);
 				color: var(--color-muted);
 				margin-bottom: var(--spacing-4);
@@ -724,11 +658,9 @@ const isLoggedIn = !!Astro.locals.user;
 			}
 
 			.footer-bottom {
-				display: flex;
-				justify-content: space-between;
-				align-items: center;
 				padding-top: var(--spacing-6);
 				border-top: 1px solid var(--color-border);
+				text-align: center;
 			}
 
 			.footer-copyright {
@@ -738,44 +670,6 @@ const isLoggedIn = !!Astro.locals.user;
 
 			.footer-copyright a {
 				color: var(--color-text-secondary);
-			}
-
-			/* Theme switcher */
-			.theme-switcher {
-				display: flex;
-				gap: var(--spacing-1);
-				padding: var(--spacing-1);
-				background: var(--color-surface);
-				border-radius: var(--radius);
-			}
-
-			.theme-btn {
-				display: flex;
-				align-items: center;
-				justify-content: center;
-				width: 32px;
-				height: 28px;
-				background: transparent;
-				border: none;
-				color: var(--color-muted);
-				border-radius: var(--radius);
-				cursor: pointer;
-				transition: all var(--transition-fast);
-			}
-
-			.theme-btn:hover {
-				color: var(--color-text-secondary);
-			}
-
-			.theme-btn.active {
-				background: var(--color-bg);
-				color: var(--color-text);
-				box-shadow: var(--shadow-sm);
-			}
-
-			.theme-btn svg {
-				width: 16px;
-				height: 16px;
 			}
 
 			@media (max-width: 900px) {
@@ -793,7 +687,7 @@ const isLoggedIn = !!Astro.locals.user;
 			@media (max-width: 640px) {
 				.site-header {
 					position: relative;
-					border-bottom: none;
+					border-bottom: 1px solid var(--color-border-subtle);
 				}
 
 				.nav {
@@ -803,21 +697,37 @@ const isLoggedIn = !!Astro.locals.user;
 					height: auto;
 					column-gap: var(--spacing-3);
 					row-gap: var(--spacing-2);
-					padding: var(--spacing-3) var(--spacing-4);
+					padding-block: var(--spacing-3);
+					padding-inline: var(--spacing-4);
 				}
 
 				.site-title {
 					grid-column: 1;
 					grid-row: 1;
-					font-size: var(--font-size-base);
+					font-size: var(--font-size-lg);
 					min-width: 0;
+				}
+
+				.theme-toggle {
+					grid-column: 2;
+					grid-row: 1;
+					justify-self: end;
+					width: 32px;
+					height: 32px;
 				}
 
 				.nav-right {
 					grid-column: 1 / -1;
 					grid-row: 2;
 					display: grid;
+					grid-template-columns: 1fr auto;
+					column-gap: var(--spacing-3);
 					row-gap: var(--spacing-2);
+					align-items: center;
+				}
+
+				.nav-right .theme-toggle {
+					display: none;
 				}
 
 				.site-search {
@@ -828,25 +738,22 @@ const isLoggedIn = !!Astro.locals.user;
 
 				:global(.site-search-input) {
 					width: 100% !important;
-					padding: var(--spacing-1) var(--spacing-2) !important;
+					padding-block: var(--spacing-1) !important;
+					padding-inline: var(--spacing-2) !important;
 					font-size: var(--font-size-sm) !important;
 				}
 
 				.nav-links {
-					grid-column: 1;
+					grid-column: 1 / -1;
+					grid-row: 2;
 					display: flex;
-					column-gap: var(--spacing-3);
-					row-gap: var(--spacing-1);
+					column-gap: var(--spacing-4);
 					flex-wrap: wrap;
-					justify-content: flex-start;
 				}
 
 				.nav-admin {
 					grid-column: 2;
-					grid-row: 1;
-					justify-self: end;
 					font-size: var(--font-size-xs);
-					margin-inline-start: 0;
 					white-space: nowrap;
 				}
 
@@ -857,34 +764,9 @@ const isLoggedIn = !!Astro.locals.user;
 				.footer-brand {
 					grid-column: span 1;
 				}
-
-				.footer-bottom {
-					flex-direction: column;
-					gap: var(--spacing-4);
-					text-align: center;
-				}
-
-				.footer-controls {
-					flex-wrap: wrap;
-					justify-content: center;
-				}
 			}
 		</style>
 
-		<script>
-			// ⌘K / Ctrl+K to focus search
-			document.addEventListener("keydown", (e) => {
-				if ((e.metaKey || e.ctrlKey) && e.key === "k") {
-					e.preventDefault();
-					const searchInput = document.querySelector(
-						".site-search-input"
-					) as HTMLInputElement;
-					if (searchInput) {
-						searchInput.focus();
-					}
-				}
-			});
-		</script>
 		<EmDashBodyEnd page={pageCtx} />
 	</body>
 </html>

@@ -7,8 +7,8 @@
 		"author": "EmDash"
 	},
 	"settings": {
-		"title": "My Blog",
-		"tagline": "Thoughts on building for the web"
+		"title": "قصص",
+		"tagline": "قصص قصيرة وحكايات من العالم العربي."
 	},
 	"collections": [
 		{
@@ -133,17 +133,12 @@
 			"items": [
 				{
 					"type": "custom",
-					"label": "Home",
+					"label": "الرئيسية",
 					"url": "/"
 				},
 				{
 					"type": "custom",
-					"label": "About",
-					"url": "/pages/about"
-				},
-				{
-					"type": "custom",
-					"label": "Posts",
+					"label": "القصص",
 					"url": "/posts"
 				}
 			]
