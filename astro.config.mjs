@@ -24,10 +24,16 @@ export default defineConfig({
 	],
 	fonts: [
 		{
+			/*
+			 * Closest free equivalent to Al Jazeera's proprietary
+			 * "Al-Jazeera" typeface -- same modern humanist Arabic feel,
+			 * generous aperture, moderate contrast. Swap here if you have
+			 * a licensed self-hosted copy of Al-Jazeera.
+			 */
 			provider: fontProviders.google(),
-			name: "Cairo",
+			name: "IBM Plex Sans Arabic",
 			cssVariable: "--font-body",
-			weights: [400, 600, 700],
+			weights: [400, 500, 600, 700],
 			subsets: ["arabic", "latin"],
 			display: "swap",
 			fallbacks: [
