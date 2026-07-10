@@ -11,7 +11,9 @@
     "build": "astro build",
     "preview": "astro preview",
     "deploy": "astro build && wrangler deploy",
-    "typecheck": "astro check"
+    "typecheck": "astro check",
+    "reseed": "emdash seed seed/seed.json --on-conflict=update",
+    "reseed:dev": "emdash seed seed/seed.json -u http://localhost:4321 --on-conflict=update"
   },
   "dependencies": {
     "@astrojs/cloudflare": "^14.0.0",
