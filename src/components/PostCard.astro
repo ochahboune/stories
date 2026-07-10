@@ -1,6 +1,7 @@
 ---
 import type { MediaValue, ContentBylineCredit } from "emdash";
 import { Image } from "emdash/ui";
+import { arabicRelativeDate } from "../utils/relative-date";
 
 interface Props {
 	title: string;
@@ -8,175 +9,131 @@ interface Props {
 	featuredImage?: MediaValue | string;
 	href: string;
 	date?: Date;
+	/**
+	 * Accepted for API compatibility with archive pages but not rendered
+	 * on the card. Kabbos-style cards stay clean: image, date, title,
+	 * excerpt, "أكمل القراءة" CTA. Nothing else.
+	 */
 	readingTime?: number;
 	tags?: Array<{ slug: string; label: string }>;
 	bylines?: ContentBylineCredit[];
 }
 
-const {
-	title,
-	excerpt,
-	featuredImage,
-	href,
-	date,
-	readingTime,
-	tags,
-	bylines,
-} = Astro.props;
-
-const formattedDate = date
-	? date.toLocaleDateString("en-US", {
-			year: "numeric",
-			month: "short",
-			day: "numeric",
-		})
-	: null;
+const { title, excerpt, featuredImage, href, date } = Astro.props;
+const relativeDate = arabicRelativeDate(date);
 ---
 
 <article class="post-card">
-	<a href={href} class="card-link">
-		{
-			featuredImage ? (
-				<div class="card-image">
-					<Image image={featuredImage} />
-				</div>
-			) : (
-				<div class="card-placeholder" />
-			)
-		}
+	<a href={href} class="card-link" aria-label={title}>
+		<div class="card-image-wrap">
+			{
+				featuredImage ? (
+					<Image image={featuredImage} class="card-image" />
+				) : (
+					<div class="card-placeholder" aria-hidden="true">
+						<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+							<path d="M4 5h16v14H4z" />
+							<path d="M4 15l4-4 4 4 3-3 5 5" />
+							<circle cx="9" cy="9" r="1.5" />
+						</svg>
+					</div>
+				)
+			}
+		</div>
 		<div class="card-body">
-			<div class="card-meta">
-				{
-					bylines && bylines.length > 0 && (
-						<>
-							<div class="card-bylines">
-								{bylines.slice(0, 1).map((credit) => (
-									<span class="card-byline">
-										{credit.byline.avatarMediaId && (
-											<img
-												src={`/_emdash/api/media/file/${credit.byline.avatarMediaId}`}
-												alt={credit.byline.displayName}
-												class="card-byline-avatar"
-											/>
-										)}
-										<span class="card-byline-name">
-											{credit.byline.displayName}
-										</span>
-									</span>
-								))}
-								{bylines.length > 1 && (
-									<span
-										class="byline-more"
-										data-tooltip={bylines
-											.slice(1)
-											.map((c) => c.byline.displayName)
-											.join(", ")}
-										title={bylines
-											.slice(1)
-											.map((c) => c.byline.displayName)
-											.join(", ")}
-										tabindex="0"
-									>
-										+{bylines.length - 1}
-									</span>
-								)}
-							</div>
-							{(formattedDate || readingTime) && <span class="meta-dot" />}
-						</>
-					)
-				}
-				{formattedDate && <time>{formattedDate}</time>}
-				{formattedDate && readingTime && <span class="meta-dot" />}
-				{readingTime && <span>{readingTime} min</span>}
-			</div>
+			{relativeDate && <time class="card-date" datetime={date?.toISOString()}>{relativeDate}</time>}
 			<h2 class="card-title">{title}</h2>
 			{excerpt && <p class="card-excerpt">{excerpt}</p>}
+			<span class="card-cta">أكمل القراءة »</span>
 		</div>
 	</a>
-	{
-		tags && tags.length > 0 && (
-			<div class="card-tags">
-				{tags.slice(0, 2).map((tag) => (
-					<a href={`/tag/${tag.slug}`} class="card-tag">
-						{tag.label}
-					</a>
-				))}
-			</div>
-		)
-	}
 </article>
 
 <style>
 	.post-card {
 		display: flex;
 		flex-direction: column;
+		background: var(--color-bg-subtle);
+		border: 1px solid var(--color-border-subtle);
+		border-radius: var(--radius-lg);
+		overflow: hidden;
+		transition:
+			border-color var(--transition-fast),
+			transform var(--transition-base),
+			box-shadow var(--transition-base);
+	}
+
+	.post-card:hover {
+		border-color: var(--color-border);
+		transform: translateY(-2px);
+		box-shadow: var(--shadow-lg);
 	}
 
 	.card-link {
-		display: block;
+		display: flex;
+		flex-direction: column;
 		text-decoration: none;
 		color: inherit;
+		height: 100%;
 	}
 
-	.card-image {
+	.card-image-wrap {
 		aspect-ratio: 16 / 10;
 		overflow: hidden;
-		border-radius: var(--radius-lg);
 		background: var(--color-surface);
-		margin-bottom: var(--spacing-4);
 	}
 
-	.card-image img {
+	.card-image-wrap :global(.card-image),
+	.card-image-wrap :global(img) {
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
-		transition: transform 0.3s ease;
+		transition: transform 0.5s ease;
 	}
 
-	.card-link:hover .card-image img {
-		transform: scale(1.03);
+	.card-link:hover .card-image-wrap :global(img) {
+		transform: scale(1.04);
 	}
 
 	.card-placeholder {
-		aspect-ratio: 16 / 10;
-		border-radius: var(--radius-lg);
-		background: var(--color-surface);
-		margin-bottom: var(--spacing-4);
+		width: 100%;
+		height: 100%;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		color: var(--color-muted);
+		background: linear-gradient(
+			135deg,
+			var(--color-surface),
+			var(--color-bg-subtle)
+		);
+	}
+
+	.card-placeholder svg {
+		width: 48px;
+		height: 48px;
+		opacity: 0.5;
 	}
 
 	.card-body {
 		flex: 1;
+		display: flex;
+		flex-direction: column;
+		padding: var(--spacing-5) var(--spacing-6) var(--spacing-6);
 	}
 
-	.card-meta {
-		display: flex;
-		align-items: center;
-		flex-wrap: wrap;
-		column-gap: var(--spacing-3);
-		row-gap: 0;
-		font-size: var(--font-size-sm);
+	.card-date {
+		display: inline-block;
+		font-size: var(--font-size-xs);
 		color: var(--color-muted);
 		margin-bottom: var(--spacing-2);
 	}
 
-	.card-meta time,
-	.card-meta span:not(.meta-dot) {
-		white-space: nowrap;
-	}
-
-	.meta-dot {
-		width: 3px;
-		height: 3px;
-		border-radius: 50%;
-		background: var(--color-muted);
-	}
-
 	.card-title {
 		font-size: var(--font-size-xl);
-		font-weight: var(--font-weight-heading);
+		font-weight: 700;
 		line-height: var(--leading-snug);
-		letter-spacing: var(--tracking-snug);
-		margin-bottom: var(--spacing-2);
+		margin-bottom: var(--spacing-3);
 		transition: color var(--transition-fast);
 	}
 
@@ -186,94 +143,25 @@ const formattedDate = date
 
 	.card-excerpt {
 		font-size: var(--font-size-base);
-		line-height: var(--leading-relaxed);
+		line-height: var(--leading-normal);
 		color: var(--color-text-secondary);
 		display: -webkit-box;
 		-webkit-line-clamp: 2;
 		-webkit-box-orient: vertical;
 		overflow: hidden;
+		margin-bottom: var(--spacing-4);
 	}
 
-	.card-tags {
-		display: flex;
-		flex-wrap: wrap;
-		gap: var(--spacing-2);
-		margin-top: var(--spacing-3);
+	.card-cta {
+		margin-top: auto;
+		font-size: var(--font-size-sm);
+		font-weight: 700;
+		color: var(--color-brand);
+		align-self: flex-start;
+		transition: color var(--transition-fast);
 	}
 
-	.card-tag {
-		display: inline-block;
-		padding: var(--tag-padding-y) var(--spacing-2);
-		font-size: var(--font-size-xs);
-		color: var(--color-text-secondary);
-		background: var(--color-surface);
-		border-radius: var(--radius);
-		text-decoration: none;
-		transition:
-			color var(--transition-fast),
-			background var(--transition-fast);
-	}
-
-	.card-tag:hover {
-		color: var(--color-text);
-		background: var(--color-border);
-	}
-
-	/* Byline styles */
-	.card-bylines {
-		display: flex;
-		align-items: center;
-		gap: 2px;
-		white-space: nowrap;
-	}
-
-	.card-byline {
-		display: inline-flex;
-		align-items: center;
-		gap: var(--spacing-1);
-	}
-
-	.card-byline-avatar {
-		width: var(--avatar-size-xs);
-		height: var(--avatar-size-xs);
-		border-radius: 50%;
-		object-fit: cover;
-	}
-
-	.card-byline-name {
-		font-weight: 500;
-		color: var(--color-text-secondary);
-	}
-
-	.byline-more {
-		position: relative;
-		font-size: var(--font-size-xs);
-		color: var(--color-muted);
-		margin-left: 2px;
-		cursor: default;
-		border-radius: var(--radius);
-		outline-offset: 2px;
-	}
-
-	.byline-more:focus-visible {
-		outline: 2px solid var(--color-brand);
-	}
-
-	.byline-more[data-tooltip]:hover::after,
-	.byline-more[data-tooltip]:focus-visible::after {
-		content: attr(data-tooltip);
-		position: absolute;
-		bottom: calc(100% + 6px);
-		left: 50%;
-		transform: translateX(-50%);
-		white-space: nowrap;
-		background: var(--color-text);
-		color: var(--color-bg);
-		font-size: var(--font-size-xs);
-		font-weight: 400;
-		padding: var(--spacing-1) var(--spacing-2);
-		border-radius: var(--radius);
-		pointer-events: none;
-		z-index: 10;
+	.card-link:hover .card-cta {
+		color: var(--color-brand-hover);
 	}
 </style>
