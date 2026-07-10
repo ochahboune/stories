@@ -25,10 +25,19 @@ export default defineConfig({
 	fonts: [
 		{
 			provider: fontProviders.google(),
-			name: "Inter",
+			name: "Cairo",
 			cssVariable: "--font-body",
-			weights: [400, 500, 600, 700],
-			fallbacks: ["sans-serif"],
+			weights: [400, 600, 700],
+			subsets: ["arabic", "latin"],
+			display: "swap",
+			fallbacks: [
+				"-apple-system",
+				"BlinkMacSystemFont",
+				"Segoe UI",
+				"Tahoma",
+				"Arial",
+				"sans-serif",
+			],
 		},
 		{
 			provider: fontProviders.google(),
