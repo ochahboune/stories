@@ -12,6 +12,7 @@ import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/PostCard.astro";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
 import { arabicRelativeDate, arabicAbsoluteDate } from "../../utils/relative-date";
+import { buildArticleJsonLd, deriveDescription, serializeJsonLd } from "../../utils/seo";
 
 const slug = decodeSlug(Astro.params.slug);
 
@@ -55,8 +56,28 @@ const seo = getSeoMeta(post, {
 	defaultOgImage: featuredImageUrl,
 });
 
+const autoDescription =
+	seo.description ?? deriveDescription(post.data.excerpt, post.data.content);
+
 const bylines = post.data.bylines ?? [];
 const tags = post.data.terms?.tag ?? [];
+
+const articleJsonLd = serializeJsonLd(
+	buildArticleJsonLd({
+		url: seo.canonical ?? `${Astro.url.origin}/posts/${slug}`,
+		title: post.data.title,
+		description: autoDescription,
+		image: seo.ogImage ?? featuredImageUrl ?? null,
+		publishedTime: post.data.publishedAt?.toISOString() ?? null,
+		modifiedTime: post.data.updatedAt.toISOString(),
+		authorNames: bylines
+			.map((credit) => credit.byline?.displayName)
+			.filter((name): name is string => typeof name === "string" && name.length > 0),
+		siteName: siteTitle,
+		siteUrl: Astro.url.origin,
+		tags: tags.map((t) => t.label ?? t.slug).filter(Boolean),
+	}),
+);
 
 // Fetch a few extra recent posts in case the current post is among them.
 const { entries: recentPosts } = await getEmDashCollection("posts", {
@@ -83,13 +104,14 @@ const absoluteDate = arabicAbsoluteDate(post.data.publishedAt);
 <Base
 	title={seo.title}
 	pageTitle={seo.ogTitle}
-	description={seo.description}
+	description={autoDescription}
 	image={seo.ogImage}
 	canonical={seo.canonical}
 	robots={seo.robots}
 	type="article"
 	publishedTime={post.data.publishedAt?.toISOString() ?? null}
 	modifiedTime={post.data.updatedAt.toISOString()}
+	jsonLd={articleJsonLd}
 	content={{ collection: "posts", id: post.data.id, slug }}
 >
 	<article class="article">

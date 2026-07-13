@@ -10,6 +10,7 @@ import { createPublicPageContext } from "emdash/page";
 import LiveSearch from "emdash/ui/search";
 import { Font } from "astro:assets";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
+import { buildWebSiteJsonLd, serializeJsonLd } from "../utils/seo";
 import "../styles/tokens.css";
 import "../styles/theme.css";
 
@@ -24,6 +25,8 @@ interface Props {
 	publishedTime?: string | null;
 	modifiedTime?: string | null;
 	author?: string | null;
+	/** Pre-serialized JSON-LD blob (e.g. Article schema) for this page */
+	jsonLd?: string | null;
 	/** Pass content reference for plugin page contributions on content pages */
 	content?: { collection: string; id: string; slug?: string | null };
 }
@@ -39,10 +42,29 @@ const {
 	publishedTime,
 	modifiedTime,
 	author,
+	jsonLd,
 	content,
 } = Astro.props;
 const { siteTitle, siteTagline, siteLogo } = resolveBlogSiteIdentity(await getSiteSettings());
 const fullTitle = title.includes(siteTitle) ? title : `${title} — ${siteTitle}`;
+
+const siteLogoUrl = siteLogo?.url
+	? (siteLogo.url.startsWith("http") ? siteLogo.url : `${Astro.url.origin}${siteLogo.url}`)
+	: null;
+const resolvedImage = image ?? siteLogoUrl;
+
+// EmDashHead already emits a basic WebSite JSON-LD blob on every page.
+// We only add ours on the homepage to declare a Google Sitelinks search action.
+const isHomepage = Astro.url.pathname === "/";
+const websiteJsonLd = isHomepage
+	? serializeJsonLd(
+			buildWebSiteJsonLd({
+				siteUrl: Astro.url.origin,
+				siteName: siteTitle,
+				siteTagline,
+			}),
+		)
+	: null;
 
 const menu = await getMenu("primary");
 const socialMenu = await getMenu("social");
@@ -56,9 +78,9 @@ const pageCtx = createPublicPageContext({
 	pageTitle: pageTitle ?? title,
 	description,
 	canonical,
-	image,
+	image: resolvedImage,
 	content,
-	seo: { ogImage: image, robots },
+	seo: { ogImage: resolvedImage, robots },
 	articleMeta: { publishedTime, modifiedTime, author },
 	siteName: siteTitle,
 });
@@ -75,7 +97,11 @@ const isLoggedIn = !!Astro.locals.user;
 		<Font cssVariable="--font-body" preload />
 		<Font cssVariable="--font-mono" />
 		<title>{fullTitle}</title>
+		<link rel="sitemap" type="application/xml" href="/sitemap.xml" />
+		<link rel="alternate" type="application/rss+xml" title={siteTitle} href="/rss.xml" />
 		<EmDashHead page={pageCtx} />
+		{websiteJsonLd && <script is:inline type="application/ld+json" set:html={websiteJsonLd} />}
+		{jsonLd && <script is:inline type="application/ld+json" set:html={jsonLd} />}
 		<script is:inline>
 			// Apply theme before first paint. Dark is the default on a fresh
 			// visit; localStorage overrides. data-theme="light" flips the
