@@ -1,15 +1,41 @@
 ---
-import { getEmDashCollection } from "emdash";
+import { getEmDashCollection, getCommentCount } from "emdash";
+import { env } from "cloudflare:workers";
 import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/PostCard.astro";
+import { getVisitCountsForSlugs } from "../../utils/visits";
 
-// Sort in the DB rather than in JS -- lets the DB use its index on
-// published_at and avoids a full-table scan on the client.
+const sort = Astro.url.searchParams.get("sort") === "popular" ? "popular" : "newest";
+
+// Always fetch by publish date so we get a stable base ordering; if the
+// visitor asks for "popular", we reorder in JS after pulling visit counts.
 const { entries: posts, cacheHint } = await getEmDashCollection("posts", {
 	orderBy: { published_at: "desc" },
 });
 
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
+
+const slugs = posts.map((p) => p.id);
+const visitCounts = await getVisitCountsForSlugs(env.DB, slugs);
+const commentCounts = new Map<string, number>();
+await Promise.all(
+	posts.map(async (p) => {
+		commentCounts.set(p.id, await getCommentCount("posts", p.data.id));
+	}),
+);
+
+let ordered = posts;
+if (sort === "popular") {
+	ordered = [...posts].sort((a, b) => {
+		const av = visitCounts.get(a.id) ?? 0;
+		const bv = visitCounts.get(b.id) ?? 0;
+		if (av !== bv) return bv - av;
+		// Fall back to newest-first for tied counts (including zero).
+		const at = a.data.publishedAt?.getTime() ?? 0;
+		const bt = b.data.publishedAt?.getTime() ?? 0;
+		return bt - at;
+	});
+}
 ---
 
 <Base title="جميع القصص" description="أرشيف كامل بجميع القصص المنشورة.">
@@ -19,20 +45,40 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 			<p class="page-description">
 				{posts.length} قصة منشورة
 			</p>
+			<div class="sort-toggle" role="tablist" aria-label="ترتيب القصص">
+				<a
+					href="/posts"
+					class:list={["sort-option", sort === "newest" && "is-active"]}
+					role="tab"
+					aria-selected={sort === "newest"}
+				>
+					الأحدث
+				</a>
+				<a
+					href="/posts?sort=popular"
+					class:list={["sort-option", sort === "popular" && "is-active"]}
+					role="tab"
+					aria-selected={sort === "popular"}
+				>
+					الأكثر قراءة
+				</a>
+			</div>
 		</header>
 
 		{
-			posts.length === 0 ? (
+			ordered.length === 0 ? (
 				<p class="empty">لم تُنشر أي قصة بعد.</p>
 			) : (
 				<div class="story-grid">
-					{posts.map((post) => (
+					{ordered.map((post) => (
 						<PostCard
 							title={post.data.title ?? "قصة بدون عنوان"}
 							excerpt={post.data.excerpt}
 							featuredImage={post.data.featured_image}
 							href={`/posts/${post.id}`}
 							date={post.data.publishedAt ?? undefined}
+							visitCount={visitCounts.get(post.id) ?? 0}
+							commentCount={commentCounts.get(post.id) ?? 0}
 						/>
 					))}
 				</div>
@@ -65,6 +111,38 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 	.page-description {
 		font-size: var(--font-size-base);
 		color: var(--color-muted);
+	}
+
+	.sort-toggle {
+		margin-top: var(--spacing-5);
+		display: inline-flex;
+		gap: 2px;
+		padding: 4px;
+		background: var(--color-bg-subtle);
+		border: 1px solid var(--color-border-subtle);
+		border-radius: var(--radius);
+	}
+
+	.sort-option {
+		padding: var(--spacing-2) var(--spacing-4);
+		font-size: var(--font-size-sm);
+		font-weight: 600;
+		color: var(--color-muted);
+		border-radius: calc(var(--radius) - 2px);
+		text-decoration: none;
+		transition:
+			background var(--transition-fast),
+			color var(--transition-fast);
+	}
+
+	.sort-option:hover {
+		color: var(--color-text);
+	}
+
+	.sort-option.is-active {
+		background: var(--color-bg);
+		color: var(--color-text);
+		box-shadow: var(--shadow-sm, 0 1px 2px rgb(0 0 0 / 0.08));
 	}
 
 	.empty {

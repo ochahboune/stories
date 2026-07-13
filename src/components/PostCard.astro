@@ -17,10 +17,13 @@ interface Props {
 	readingTime?: number;
 	tags?: Array<{ slug: string; label: string }>;
 	bylines?: ContentBylineCredit[];
+	visitCount?: number;
+	commentCount?: number;
 }
 
-const { title, excerpt, featuredImage, href, date } = Astro.props;
+const { title, excerpt, featuredImage, href, date, visitCount, commentCount } = Astro.props;
 const relativeDate = arabicRelativeDate(date);
+const showStats = (visitCount ?? 0) > 0 || (commentCount ?? 0) > 0;
 ---
 
 <article class="post-card">
@@ -44,7 +47,26 @@ const relativeDate = arabicRelativeDate(date);
 			{relativeDate && <time class="card-date" datetime={date?.toISOString()}>{relativeDate}</time>}
 			<h2 class="card-title">{title}</h2>
 			{excerpt && <p class="card-excerpt">{excerpt}</p>}
-			<span class="card-cta">أكمل القراءة »</span>
+			<div class="card-footer">
+				<span class="card-cta">أكمل القراءة »</span>
+				{showStats && (
+					<span class="card-stats" aria-label={`${visitCount ?? 0} مشاهدة و ${commentCount ?? 0} تعليق`}>
+						<span class="card-stat" title="مشاهدات">
+							<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/>
+								<circle cx="12" cy="12" r="3"/>
+							</svg>
+							{visitCount ?? 0}
+						</span>
+						<span class="card-stat" title="تعليقات">
+							<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+								<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/>
+							</svg>
+							{commentCount ?? 0}
+						</span>
+					</span>
+				)}
+			</div>
 		</div>
 	</a>
 </article>
@@ -152,16 +174,37 @@ const relativeDate = arabicRelativeDate(date);
 		margin-bottom: var(--spacing-4);
 	}
 
-	.card-cta {
+	.card-footer {
 		margin-top: auto;
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: var(--spacing-3);
+	}
+
+	.card-cta {
 		font-size: var(--font-size-sm);
 		font-weight: 700;
 		color: var(--color-brand);
-		align-self: flex-start;
 		transition: color var(--transition-fast);
 	}
 
 	.card-link:hover .card-cta {
 		color: var(--color-brand-hover);
+	}
+
+	.card-stats {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--spacing-3);
+		font-size: var(--font-size-xs);
+		color: var(--color-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.card-stat {
+		display: inline-flex;
+		align-items: center;
+		gap: 4px;
 	}
 </style>

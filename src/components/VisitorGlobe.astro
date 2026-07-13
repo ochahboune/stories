@@ -1,0 +1,192 @@
+---
+/**
+ * A small footer widget that shows recent visitor locations as red dots on a
+ * stylized globe. The globe uses an orthographic projection centered on
+ * (30°N, 20°E) -- roughly the visual center of the Arab world -- so dots for
+ * MENA visitors sit near the disc's middle.
+ *
+ * Rendering is purely SVG + JS. No maps library. Dots are fetched from
+ * /api/visits/dots and appended client-side; the widget hides itself if the
+ * endpoint returns nothing.
+ */
+---
+
+<figure class="visitor-globe" aria-label="خريطة زوار الموقع">
+	<svg class="globe-svg" viewBox="0 0 200 200" aria-hidden="true">
+		<defs>
+			<radialGradient id="globe-face" cx="35%" cy="35%" r="75%">
+				<stop offset="0%" stop-color="#1e3a5f" />
+				<stop offset="60%" stop-color="#0f2440" />
+				<stop offset="100%" stop-color="#050b18" />
+			</radialGradient>
+			<radialGradient id="globe-rim" cx="50%" cy="50%" r="50%">
+				<stop offset="90%" stop-color="rgba(255,255,255,0)" />
+				<stop offset="100%" stop-color="rgba(255,255,255,0.12)" />
+			</radialGradient>
+		</defs>
+
+		<circle cx="100" cy="100" r="95" fill="url(#globe-face)" />
+		<circle cx="100" cy="100" r="95" fill="url(#globe-rim)" />
+
+		{/* Grid lines: equator + prime meridian + a couple of parallels.
+		    These give the disc some geographical framing without requiring
+		    continent outlines. */}
+		<g class="globe-graticule" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="0.5">
+			{/* Equator (horizontal, offset because we're centered at 30°N) */}
+			<ellipse cx="100" cy="147" rx="82" ry="18" />
+			{/* 30°N parallel (the center parallel) */}
+			<ellipse cx="100" cy="100" rx="95" ry="21" />
+			{/* 60°N parallel */}
+			<ellipse cx="100" cy="53" rx="82" ry="18" />
+			{/* Prime meridian (vertical) */}
+			<ellipse cx="100" cy="100" rx="30" ry="95" />
+			{/* ±60° meridians */}
+			<ellipse cx="100" cy="100" rx="82" ry="95" />
+		</g>
+
+		{/* Rim */}
+		<circle cx="100" cy="100" r="95" fill="none" stroke="rgba(255,255,255,0.15)" stroke-width="1" />
+
+		{/* Where the red dots will be inserted at runtime */}
+		<g class="globe-dots" id="visitor-globe-dots"></g>
+	</svg>
+	<figcaption class="globe-caption">
+		<span class="globe-title">من أين يقرأنا الزوار</span>
+		<span class="globe-count" data-visitor-count>—</span>
+	</figcaption>
+</figure>
+
+<script>
+	// Orthographic projection: dots on the far side of the globe are hidden.
+	// Center on (30°N, 20°E). Radius 95 in a 200×200 viewport.
+	const CENTER_LAT = (30 * Math.PI) / 180;
+	const CENTER_LON = (20 * Math.PI) / 180;
+	const R = 95;
+	const CX = 100;
+	const CY = 100;
+
+	interface Dot {
+		lat: number;
+		lon: number;
+		country: string | null;
+		ts: number;
+	}
+
+	function project(lat: number, lon: number): { x: number; y: number; visible: boolean } {
+		const phi = (lat * Math.PI) / 180;
+		const lam = (lon * Math.PI) / 180;
+		const dLam = lam - CENTER_LON;
+		const cosC =
+			Math.sin(CENTER_LAT) * Math.sin(phi) +
+			Math.cos(CENTER_LAT) * Math.cos(phi) * Math.cos(dLam);
+		const x = R * Math.cos(phi) * Math.sin(dLam);
+		const y =
+			-R *
+			(Math.cos(CENTER_LAT) * Math.sin(phi) -
+				Math.sin(CENTER_LAT) * Math.cos(phi) * Math.cos(dLam));
+		return { x: CX + x, y: CY + y, visible: cosC >= 0 };
+	}
+
+	async function load() {
+		const target = document.getElementById("visitor-globe-dots");
+		const countEl = document.querySelector("[data-visitor-count]");
+		const figure = document.querySelector(".visitor-globe");
+		if (!target || !figure) return;
+		try {
+			const res = await fetch("/api/visits/dots", { credentials: "same-origin" });
+			if (!res.ok) throw new Error("bad status");
+			const body = (await res.json()) as { dots: Dot[] };
+			const dots = Array.isArray(body?.dots) ? body.dots : [];
+			if (dots.length === 0) {
+				figure.classList.add("is-empty");
+				if (countEl) countEl.textContent = "لا توجد زيارات بعد";
+				return;
+			}
+			const ns = "http://www.w3.org/2000/svg";
+			for (const d of dots) {
+				if (typeof d.lat !== "number" || typeof d.lon !== "number") continue;
+				const p = project(d.lat, d.lon);
+				if (!p.visible) continue;
+				const c = document.createElementNS(ns, "circle");
+				c.setAttribute("cx", String(p.x));
+				c.setAttribute("cy", String(p.y));
+				c.setAttribute("r", "2");
+				c.setAttribute("class", "globe-dot");
+				target.appendChild(c);
+			}
+			if (countEl) countEl.textContent = `${dots.length} زيارة أخيرة`;
+		} catch {
+			figure.classList.add("is-empty");
+		}
+	}
+
+	if (document.readyState === "loading") {
+		document.addEventListener("DOMContentLoaded", load, { once: true });
+	} else {
+		load();
+	}
+</script>
+
+<style>
+	.visitor-globe {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--spacing-3);
+		margin: 0;
+	}
+
+	.visitor-globe.is-empty .globe-svg {
+		opacity: 0.5;
+	}
+
+	.globe-svg {
+		width: 160px;
+		height: 160px;
+		display: block;
+	}
+
+	.globe-caption {
+		display: flex;
+		flex-direction: column;
+		gap: 2px;
+		text-align: center;
+	}
+
+	.globe-title {
+		font-size: var(--font-size-xs);
+		font-weight: 700;
+		letter-spacing: var(--tracking-wider);
+		text-transform: uppercase;
+		color: var(--color-muted);
+	}
+
+	.globe-count {
+		font-size: var(--font-size-xs);
+		color: var(--color-text-secondary);
+		font-variant-numeric: tabular-nums;
+	}
+
+	:global(.globe-dot) {
+		fill: #ef4444;
+		filter: drop-shadow(0 0 3px rgba(239, 68, 68, 0.8));
+		animation: globe-pulse 2s ease-in-out infinite;
+	}
+
+	@keyframes globe-pulse {
+		0%, 100% {
+			opacity: 1;
+			transform-origin: center;
+		}
+		50% {
+			opacity: 0.5;
+		}
+	}
+
+	@media (max-width: 640px) {
+		.globe-svg {
+			width: 140px;
+			height: 140px;
+		}
+	}
+</style>

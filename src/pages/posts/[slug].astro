@@ -4,15 +4,18 @@ import {
 	getEmDashCollection,
 	getTermsForEntries,
 	getSeoMeta,
+	getCommentCount,
 	decodeSlug,
 	getSiteSettings,
 } from "emdash";
 import { Image, PortableText, Comments, CommentForm } from "emdash/ui";
+import { env } from "cloudflare:workers";
 import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/PostCard.astro";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
 import { arabicRelativeDate, arabicAbsoluteDate } from "../../utils/relative-date";
 import { buildArticleJsonLd, deriveDescription, serializeJsonLd } from "../../utils/seo";
+import { getVisitCount, getVisitCountsForSlugs } from "../../utils/visits";
 
 const slug = decodeSlug(Astro.params.slug);
 
@@ -91,11 +94,20 @@ const otherTagsByEntry = await getTermsForEntries(
 	otherPosts.map((p) => p.data.id),
 	"tag",
 );
+const otherSlugs = otherPosts.map((p) => p.id);
+const otherVisitCounts = await getVisitCountsForSlugs(env.DB, otherSlugs);
+
 const otherPostsWithTags = otherPosts.map((p) => ({
 	post: p,
 	tags: otherTagsByEntry.get(p.data.id) ?? [],
 	bylines: p.data.bylines ?? [],
+	visitCount: otherVisitCounts.get(p.id) ?? 0,
 }));
+
+const [visitCount, commentCount] = await Promise.all([
+	getVisitCount(env.DB, slug),
+	getCommentCount("posts", post.data.id),
+]);
 
 const relativeDate = arabicRelativeDate(post.data.publishedAt);
 const absoluteDate = arabicAbsoluteDate(post.data.publishedAt);
@@ -149,6 +161,19 @@ const absoluteDate = arabicAbsoluteDate(post.data.publishedAt);
 						</time>
 					)
 				}
+				<span class="article-stat" title="عدد المشاهدات" aria-label={`${visitCount} مشاهدة`}>
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+						<circle cx="12" cy="12" r="3"></circle>
+					</svg>
+					<span class="article-stat-value" data-visit-count>{visitCount}</span>
+				</span>
+				<a class="article-stat" href="#comments" title="عدد التعليقات" aria-label={`${commentCount} تعليق`}>
+					<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+						<path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+					</svg>
+					<span class="article-stat-value">{commentCount}</span>
+				</a>
 			</div>
 			{
 				post.data.excerpt && (
@@ -186,11 +211,34 @@ const absoluteDate = arabicAbsoluteDate(post.data.publishedAt);
 			)
 		}
 
-		<section class="article-comments" aria-label="التعليقات">
+		<section id="comments" class="article-comments" aria-label="التعليقات">
 			<Comments collection="posts" contentId={post.data.id} threaded />
 			<CommentForm collection="posts" contentId={post.data.id} />
 		</section>
 	</article>
+
+	<script is:inline data-visit-slug={slug} define:vars={{ slug }}>
+		// Fire-and-forget visit beacon. Server dedupes with an HttpOnly cookie
+		// (12h), so refreshes within that window are free. `keepalive` lets the
+		// request survive a fast bounce to another page.
+		(() => {
+			try {
+				fetch(`/api/visits/${encodeURIComponent(slug)}`, {
+					method: "POST",
+					credentials: "same-origin",
+					keepalive: true,
+					headers: { "Content-Type": "application/json" },
+				})
+					.then((r) => r.ok ? r.json() : null)
+					.then((body) => {
+						if (!body || typeof body.count !== "number") return;
+						const el = document.querySelector("[data-visit-count]");
+						if (el) el.textContent = String(body.count);
+					})
+					.catch(() => {});
+			} catch {}
+		})();
+	</script>
 
 	{
 		otherPostsWithTags.length > 0 && (
@@ -198,13 +246,14 @@ const absoluteDate = arabicAbsoluteDate(post.data.publishedAt);
 				<div class="more-inner">
 					<h2 class="more-title">اقرأ المزيد</h2>
 					<div class="more-grid">
-						{otherPostsWithTags.map(({ post: p }) => (
+						{otherPostsWithTags.map(({ post: p, visitCount: c }) => (
 							<PostCard
 								title={p.data.title}
 								excerpt={p.data.excerpt}
 								featuredImage={p.data.featured_image}
 								href={`/posts/${p.id}`}
 								date={p.data.publishedAt ?? undefined}
+								visitCount={c}
 							/>
 						))}
 					</div>
@@ -272,6 +321,24 @@ const absoluteDate = arabicAbsoluteDate(post.data.publishedAt);
 
 	.article-date {
 		color: var(--color-muted);
+	}
+
+	.article-stat {
+		display: inline-flex;
+		align-items: center;
+		gap: var(--spacing-1);
+		color: var(--color-muted);
+		font-variant-numeric: tabular-nums;
+		text-decoration: none;
+		transition: color var(--transition-fast);
+	}
+
+	a.article-stat:hover {
+		color: var(--color-brand);
+	}
+
+	.article-stat svg {
+		flex-shrink: 0;
 	}
 
 	.article-excerpt {
