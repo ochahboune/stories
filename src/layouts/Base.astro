@@ -145,7 +145,10 @@ const isLoggedIn = !!Astro.locals.user;
 						resultsClass="site-search-results"
 						resultClass="site-search-result"
 						collections={["posts", "pages"]}
-					/>
+					>
+						<div slot="loading" class="emdash-live-search-loading">جارٍ البحث…</div>
+						<div slot="no-results" class="emdash-live-search-no-results">لا توجد نتائج</div>
+					</LiveSearch>
 					<button
 						type="button"
 						class="theme-toggle"

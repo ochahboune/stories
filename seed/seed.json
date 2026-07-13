@@ -2,13 +2,13 @@
 	"$schema": "https://emdashcms.com/seed.schema.json",
 	"version": "1",
 	"meta": {
-		"name": "Stories (قصص)",
-		"description": "قصص قصيرة وخواطر بالعربية",
-		"author": "قصص"
+		"name": "حديث المحبرة",
+		"description": "قصص قصيرة وخواطر أدبية بالعربية",
+		"author": "حديث المحبرة"
 	},
 	"settings": {
-		"title": "قصص",
-		"tagline": "قصص قصيرة وحكايات من العالم العربي."
+		"title": "حديث المحبرة",
+		"tagline": "قصص قصيرة وخواطر أدبية تُنشر حين تنضج، لا حين يحين موعد النشر."
 	},
 	"collections": [
 		{
