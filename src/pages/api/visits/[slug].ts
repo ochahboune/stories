@@ -1,8 +1,8 @@
 import type { APIRoute } from "astro";
 import { env } from "cloudflare:workers";
-import { getVisitCount, recordVisit } from "../../../utils/visits";
+import { getVisitCount, recordVisit, resolvePostIdFromUrlSlug } from "../../../utils/visits";
 
-const COOKIE_TTL_SECONDS = 60 * 60 * 12; // 12 hours -- one visit per slug per browser per half-day
+const COOKIE_TTL_SECONDS = 60 * 60 * 12; // 12 hours -- one visit per post per browser per half-day
 
 interface CfLike {
 	country?: string;
@@ -11,12 +11,17 @@ interface CfLike {
 }
 
 export const POST: APIRoute = async ({ params, request, cookies }) => {
-	const slug = params.slug;
-	if (!slug || typeof slug !== "string") return json({ error: "invalid_slug" }, 400);
+	const urlSlug = params.slug;
+	if (!urlSlug || typeof urlSlug !== "string") return json({ error: "invalid_slug" }, 400);
 
-	const cookieName = `visited_${slug}`;
+	const postId = await resolvePostIdFromUrlSlug(env.DB, urlSlug);
+	if (!postId) return json({ error: "post_not_found" }, 404);
+
+	// Cookie is keyed by immutable post_id so that a slug rename doesn't
+	// let a returning visitor re-inflate the counter.
+	const cookieName = `visited_${postId}`;
 	if (cookies.get(cookieName)?.value === "1") {
-		const count = await getVisitCount(env.DB, slug);
+		const count = await getVisitCount(env.DB, postId);
 		return json({ count, deduped: true });
 	}
 
@@ -26,7 +31,7 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
 	const country =
 		typeof cf?.country === "string" && cf.country.length === 2 ? cf.country : null;
 
-	const count = await recordVisit(env.DB, slug, { country, lat, lon });
+	const count = await recordVisit(env.DB, postId, { country, lat, lon });
 
 	cookies.set(cookieName, "1", {
 		path: "/",
@@ -40,9 +45,11 @@ export const POST: APIRoute = async ({ params, request, cookies }) => {
 };
 
 export const GET: APIRoute = async ({ params }) => {
-	const slug = params.slug;
-	if (!slug || typeof slug !== "string") return json({ error: "invalid_slug" }, 400);
-	const count = await getVisitCount(env.DB, slug);
+	const urlSlug = params.slug;
+	if (!urlSlug || typeof urlSlug !== "string") return json({ error: "invalid_slug" }, 400);
+	const postId = await resolvePostIdFromUrlSlug(env.DB, urlSlug);
+	if (!postId) return json({ count: 0 });
+	const count = await getVisitCount(env.DB, postId);
 	return json({ count });
 };
 

@@ -1,11 +1,15 @@
 ---
-import { getEmDashCollection, getSiteSettings } from "emdash";
+import { getEmDashCollection, getCommentCount, getSiteSettings } from "emdash";
+import { env } from "cloudflare:workers";
 import Base from "../layouts/Base.astro";
 import PostCard from "../components/PostCard.astro";
+import VisitorGlobe3D from "../components/VisitorGlobe3D.tsx";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
+import { getVisitCountsForIds } from "../utils/visits";
 
-// Kabbos shows a uniform grid of story cards -- no featured hero column,
-// no bylines, no reading-time. Pull the latest N stories in publish order.
+// Show every published story on the home page; if the archive grows past
+// a comfortable single-view size we can add pagination, but for a small
+// collection the homepage IS the archive.
 const POSTS_PER_PAGE = 12;
 
 const [{ entries: posts, cacheHint }, settings] = await Promise.all([
@@ -21,9 +25,28 @@ if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
 const visiblePosts = posts.slice(0, POSTS_PER_PAGE);
 const hasMorePosts = posts.length > POSTS_PER_PAGE;
+
+const postIds = visiblePosts.map((p) => p.data.id);
+const visitCounts = await getVisitCountsForIds(env.DB, postIds);
+const commentCounts = new Map<string, number>();
+await Promise.all(
+	visiblePosts.map(async (p) => {
+		commentCounts.set(p.data.id, await getCommentCount("posts", p.data.id));
+	}),
+);
 ---
 
 <Base title={siteTitle} description={siteTagline}>
+	<section class="hero" aria-labelledby="hero-title">
+		<h1 id="hero-title" class="hero-title">{siteTitle}</h1>
+		<p class="hero-tagline">{siteTagline}</p>
+	</section>
+
+	<section class="globe-section" aria-labelledby="globe-title">
+		<h2 id="globe-title" class="section-heading">من أين يقرأنا الزوار</h2>
+		<VisitorGlobe3D client:only="react" />
+	</section>
+
 	{
 		posts.length === 0 ? (
 			<section class="empty-state">
@@ -34,8 +57,12 @@ const hasMorePosts = posts.length > POSTS_PER_PAGE;
 				</a>
 			</section>
 		) : (
-			<div class="home">
+			<section class="home" aria-labelledby="stories-heading">
 				<div class="home-inner">
+					<div class="section-header">
+						<h2 id="stories-heading" class="section-heading">القصص</h2>
+						<p class="section-sub">{posts.length} قصة منشورة</p>
+					</div>
 					<div class="story-grid">
 						{visiblePosts.map((post) => (
 							<PostCard
@@ -44,6 +71,8 @@ const hasMorePosts = posts.length > POSTS_PER_PAGE;
 								featuredImage={post.data.featured_image}
 								href={`/posts/${post.id}`}
 								date={post.data.publishedAt ?? undefined}
+								visitCount={visitCounts.get(post.data.id) ?? 0}
+								commentCount={commentCounts.get(post.data.id) ?? 0}
 							/>
 						))}
 					</div>
@@ -55,12 +84,92 @@ const hasMorePosts = posts.length > POSTS_PER_PAGE;
 						</div>
 					)}
 				</div>
-			</div>
+			</section>
 		)
 	}
 </Base>
 
 <style>
+	.hero {
+		max-width: var(--wide-width);
+		margin-inline: auto;
+		padding-block: var(--spacing-16) var(--spacing-10);
+		padding-inline: var(--spacing-6);
+		text-align: center;
+	}
+
+	.hero-title {
+		font-size: clamp(2.5rem, 6vw, var(--font-size-4xl));
+		font-weight: 700;
+		letter-spacing: var(--tracking-tight);
+		margin-bottom: var(--spacing-4);
+	}
+
+	.hero-tagline {
+		font-size: var(--font-size-lg);
+		color: var(--color-text-secondary);
+		line-height: var(--leading-relaxed);
+		max-width: 42ch;
+		margin-inline: auto;
+	}
+
+	.globe-section {
+		max-width: var(--wide-width);
+		margin-inline: auto;
+		padding-inline: var(--spacing-6);
+		padding-block: var(--spacing-4) var(--spacing-12);
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--spacing-6);
+	}
+
+	.globe-section :global(.visitor-globe-3d) {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		gap: var(--spacing-3);
+	}
+
+	.globe-section :global(.globe-canvas-wrap) {
+		max-width: 100%;
+		display: flex;
+		justify-content: center;
+	}
+
+	.globe-section :global(.globe-canvas-wrap canvas) {
+		display: block;
+	}
+
+	.globe-section :global(.globe-status) {
+		font-size: var(--font-size-sm);
+		color: var(--color-muted);
+		font-variant-numeric: tabular-nums;
+	}
+
+	.section-heading {
+		font-size: var(--font-size-xs);
+		font-weight: 700;
+		letter-spacing: var(--tracking-wider);
+		text-transform: uppercase;
+		color: var(--color-muted);
+	}
+
+	.section-header {
+		display: flex;
+		align-items: baseline;
+		justify-content: space-between;
+		gap: var(--spacing-4);
+		margin-bottom: var(--spacing-8);
+		padding-bottom: var(--spacing-4);
+		border-bottom: 1px solid var(--color-border-subtle);
+	}
+
+	.section-sub {
+		font-size: var(--font-size-sm);
+		color: var(--color-muted);
+	}
+
 	.home {
 		background: var(--color-bg);
 	}
@@ -69,7 +178,7 @@ const hasMorePosts = posts.length > POSTS_PER_PAGE;
 		max-width: var(--wide-width);
 		margin-inline: auto;
 		padding-inline: var(--spacing-6);
-		padding-block: var(--spacing-12) var(--spacing-16);
+		padding-block: var(--spacing-4) var(--spacing-16);
 	}
 
 	.story-grid {

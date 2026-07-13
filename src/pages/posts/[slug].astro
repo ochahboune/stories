@@ -15,7 +15,7 @@ import PostCard from "../../components/PostCard.astro";
 import { resolveBlogSiteIdentity } from "../../utils/site-identity";
 import { arabicRelativeDate, arabicAbsoluteDate } from "../../utils/relative-date";
 import { buildArticleJsonLd, deriveDescription, serializeJsonLd } from "../../utils/seo";
-import { getVisitCount, getVisitCountsForSlugs } from "../../utils/visits";
+import { getVisitCount, getVisitCountsForIds } from "../../utils/visits";
 
 const slug = decodeSlug(Astro.params.slug);
 
@@ -94,18 +94,18 @@ const otherTagsByEntry = await getTermsForEntries(
 	otherPosts.map((p) => p.data.id),
 	"tag",
 );
-const otherSlugs = otherPosts.map((p) => p.id);
-const otherVisitCounts = await getVisitCountsForSlugs(env.DB, otherSlugs);
+const otherPostIds = otherPosts.map((p) => p.data.id);
+const otherVisitCounts = await getVisitCountsForIds(env.DB, otherPostIds);
 
 const otherPostsWithTags = otherPosts.map((p) => ({
 	post: p,
 	tags: otherTagsByEntry.get(p.data.id) ?? [],
 	bylines: p.data.bylines ?? [],
-	visitCount: otherVisitCounts.get(p.id) ?? 0,
+	visitCount: otherVisitCounts.get(p.data.id) ?? 0,
 }));
 
 const [visitCount, commentCount] = await Promise.all([
-	getVisitCount(env.DB, slug),
+	getVisitCount(env.DB, post.data.id),
 	getCommentCount("posts", post.data.id),
 ]);
 

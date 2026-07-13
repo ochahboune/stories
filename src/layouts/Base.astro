@@ -11,7 +11,6 @@ import LiveSearch from "emdash/ui/search";
 import { Font } from "astro:assets";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 import { buildWebSiteJsonLd, serializeJsonLd } from "../utils/seo";
-import VisitorGlobe from "../components/VisitorGlobe.astro";
 import "../styles/tokens.css";
 import "../styles/theme.css";
 
@@ -234,7 +233,6 @@ const isLoggedIn = !!Astro.locals.user;
 					</div>
 					<div class="footer-widgets-section">
 						<WidgetArea name="footer" />
-						<VisitorGlobe />
 					</div>
 				</div>
 				<div class="footer-bottom">

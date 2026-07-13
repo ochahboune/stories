@@ -3,7 +3,7 @@ import { getEmDashCollection, getCommentCount } from "emdash";
 import { env } from "cloudflare:workers";
 import Base from "../../layouts/Base.astro";
 import PostCard from "../../components/PostCard.astro";
-import { getVisitCountsForSlugs } from "../../utils/visits";
+import { getVisitCountsForIds } from "../../utils/visits";
 
 const sort = Astro.url.searchParams.get("sort") === "popular" ? "popular" : "newest";
 
@@ -15,20 +15,20 @@ const { entries: posts, cacheHint } = await getEmDashCollection("posts", {
 
 if (Astro.cache?.enabled) Astro.cache.set(cacheHint);
 
-const slugs = posts.map((p) => p.id);
-const visitCounts = await getVisitCountsForSlugs(env.DB, slugs);
+const postIds = posts.map((p) => p.data.id);
+const visitCounts = await getVisitCountsForIds(env.DB, postIds);
 const commentCounts = new Map<string, number>();
 await Promise.all(
 	posts.map(async (p) => {
-		commentCounts.set(p.id, await getCommentCount("posts", p.data.id));
+		commentCounts.set(p.data.id, await getCommentCount("posts", p.data.id));
 	}),
 );
 
 let ordered = posts;
 if (sort === "popular") {
 	ordered = [...posts].sort((a, b) => {
-		const av = visitCounts.get(a.id) ?? 0;
-		const bv = visitCounts.get(b.id) ?? 0;
+		const av = visitCounts.get(a.data.id) ?? 0;
+		const bv = visitCounts.get(b.data.id) ?? 0;
 		if (av !== bv) return bv - av;
 		// Fall back to newest-first for tied counts (including zero).
 		const at = a.data.publishedAt?.getTime() ?? 0;
@@ -77,8 +77,8 @@ if (sort === "popular") {
 							featuredImage={post.data.featured_image}
 							href={`/posts/${post.id}`}
 							date={post.data.publishedAt ?? undefined}
-							visitCount={visitCounts.get(post.id) ?? 0}
-							commentCount={commentCounts.get(post.id) ?? 0}
+							visitCount={visitCounts.get(post.data.id) ?? 0}
+							commentCount={commentCounts.get(post.data.id) ?? 0}
 						/>
 					))}
 				</div>
