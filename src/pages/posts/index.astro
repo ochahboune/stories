@@ -26,15 +26,24 @@ await Promise.all(
 
 let ordered = posts;
 if (sort === "popular") {
-	ordered = [...posts].sort((a, b) => {
-		const av = visitCounts.get(a.data.id) ?? 0;
-		const bv = visitCounts.get(b.data.id) ?? 0;
-		if (av !== bv) return bv - av;
-		// Fall back to newest-first for tied counts (including zero).
-		const at = a.data.publishedAt?.getTime() ?? 0;
-		const bt = b.data.publishedAt?.getTime() ?? 0;
-		return bt - at;
-	});
+	// If no post has any recorded visits yet, "most read" is meaningless --
+	// keep the default newest-first order so the sort toggle at least
+	// doesn't collapse the whole grid to an arbitrary ordering.
+	const anyVisits = [...visitCounts.values()].some((c) => c > 0);
+	if (anyVisits) {
+		ordered = [...posts].sort((a, b) => {
+			const av = visitCounts.get(a.data.id) ?? 0;
+			const bv = visitCounts.get(b.data.id) ?? 0;
+			if (av !== bv) return bv - av;
+			// Break ties with the older post first: a story that's
+			// accumulated the same views over a longer period is the
+			// "steadier" popular one, and this makes the popular sort
+			// visibly distinct from newest even when counts are tied.
+			const at = a.data.publishedAt?.getTime() ?? 0;
+			const bt = b.data.publishedAt?.getTime() ?? 0;
+			return at - bt;
+		});
+	}
 }
 ---
 
