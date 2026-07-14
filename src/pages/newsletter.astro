@@ -1,0 +1,235 @@
+---
+import Base from "../layouts/Base.astro";
+
+const description =
+	"اشترك ليصلك بريدٌ خفيف عند صدور قصة جديدة. لا نشرات دورية، ولا محتوى ترويجي.";
+---
+
+<Base title="النشرة" description={description}>
+	<section class="newsletter">
+		<div class="newsletter-inner">
+			<header class="newsletter-header">
+				<h1 class="newsletter-title">اشترك في النشرة</h1>
+				<p class="newsletter-lede">
+					بريدٌ خفيف عند صدور قصة جديدة. لا نشرات دورية، ولا محتوى ترويجي، ولا مشاركة لعنوانك مع أيّ طرف.
+				</p>
+			</header>
+
+			<form
+				id="newsletter-form"
+				class="newsletter-form"
+				method="post"
+				action="/api/newsletter/subscribe"
+				novalidate
+			>
+				<label for="newsletter-email" class="newsletter-label">
+					البريد الإلكتروني
+				</label>
+				<div class="newsletter-input-row">
+					<input
+						id="newsletter-email"
+						type="email"
+						name="email"
+						required
+						autocomplete="email"
+						placeholder="you@example.com"
+						class="newsletter-input"
+						dir="ltr"
+					/>
+					<button type="submit" class="newsletter-submit">
+						اشتراك
+					</button>
+				</div>
+				<p
+					id="newsletter-message"
+					class="newsletter-message"
+					role="status"
+					aria-live="polite"
+					hidden
+				></p>
+			</form>
+
+			<p class="newsletter-fineprint">
+				لن يُستخدم عنوانك إلا لإرسال إشعارٍ قصير بصدور قصة جديدة. يمكنك الإلغاء في أي وقت بالردّ برسالة فارغة.
+			</p>
+		</div>
+	</section>
+
+	<script>
+		const form = document.getElementById("newsletter-form") as HTMLFormElement | null;
+		const message = document.getElementById("newsletter-message") as HTMLElement | null;
+		const submit = form?.querySelector<HTMLButtonElement>("button[type=submit]") ?? null;
+
+		function show(kind: "ok" | "err", text: string) {
+			if (!message) return;
+			message.hidden = false;
+			message.textContent = text;
+			message.dataset.state = kind;
+		}
+
+		form?.addEventListener("submit", async (e) => {
+			e.preventDefault();
+			if (!form || !submit) return;
+			const emailInput = form.querySelector<HTMLInputElement>('input[name="email"]');
+			const email = emailInput?.value.trim() ?? "";
+			if (!email) {
+				show("err", "الرجاء إدخال بريد إلكتروني.");
+				return;
+			}
+
+			submit.disabled = true;
+			const previousLabel = submit.textContent;
+			submit.textContent = "جارٍ الإرسال…";
+
+			try {
+				const res = await fetch("/api/newsletter/subscribe", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ email }),
+				});
+				const body = (await res.json().catch(() => ({}))) as {
+					status?: string;
+				};
+				if (res.ok && body.status === "created") {
+					show("ok", "تمّ الاشتراك. سنراسلك عند صدور القصة القادمة.");
+					if (emailInput) emailInput.value = "";
+				} else if (body.status === "already_subscribed") {
+					show("ok", "أنت مشترك مسبقاً.");
+				} else if (body.status === "invalid_email") {
+					show("err", "البريد الإلكتروني غير صالح.");
+				} else {
+					show("err", "تعذّر الاشتراك حالياً. حاول لاحقاً.");
+				}
+			} catch {
+				show("err", "تعذّر الاتصال. تحقّق من اتصال الإنترنت وحاول مجدّداً.");
+			} finally {
+				submit.disabled = false;
+				submit.textContent = previousLabel;
+			}
+		});
+	</script>
+</Base>
+
+<style>
+	.newsletter {
+		max-width: var(--wide-width);
+		margin-inline: auto;
+		padding-block: var(--spacing-16) var(--spacing-16);
+		padding-inline: var(--spacing-6);
+	}
+
+	.newsletter-inner {
+		max-width: 560px;
+		margin-inline: auto;
+		text-align: center;
+	}
+
+	.newsletter-header {
+		margin-bottom: var(--spacing-10);
+	}
+
+	.newsletter-title {
+		font-size: clamp(2rem, 5vw, var(--font-size-4xl));
+		font-weight: 700;
+		letter-spacing: var(--tracking-tight);
+		margin-bottom: var(--spacing-4);
+	}
+
+	.newsletter-lede {
+		font-size: var(--font-size-lg);
+		color: var(--color-text-secondary);
+		line-height: var(--leading-relaxed);
+	}
+
+	.newsletter-form {
+		text-align: start;
+	}
+
+	.newsletter-label {
+		display: block;
+		font-size: var(--font-size-xs);
+		font-weight: 700;
+		letter-spacing: var(--tracking-wider);
+		text-transform: uppercase;
+		color: var(--color-muted);
+		margin-bottom: var(--spacing-2);
+	}
+
+	.newsletter-input-row {
+		display: flex;
+		gap: var(--spacing-2);
+		align-items: stretch;
+	}
+
+	.newsletter-input {
+		flex: 1;
+		padding-block: var(--spacing-3);
+		padding-inline: var(--spacing-4);
+		font-family: var(--font-body);
+		font-size: var(--font-size-base);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius);
+		background: var(--color-bg-subtle);
+		color: var(--color-text);
+	}
+
+	.newsletter-input::placeholder {
+		color: var(--color-muted);
+	}
+
+	.newsletter-input:focus {
+		outline: none;
+		border-color: var(--color-brand);
+		box-shadow: 0 0 0 3px var(--color-brand-ring);
+	}
+
+	.newsletter-submit {
+		padding-block: var(--spacing-3);
+		padding-inline: var(--spacing-6);
+		font-family: var(--font-body);
+		font-size: var(--font-size-base);
+		font-weight: 700;
+		background: var(--color-brand);
+		color: var(--color-on-brand);
+		border: none;
+		border-radius: var(--radius);
+		cursor: pointer;
+		transition: background var(--transition-fast);
+	}
+
+	.newsletter-submit:hover:not(:disabled) {
+		background: var(--color-brand-hover);
+	}
+
+	.newsletter-submit:disabled {
+		opacity: 0.6;
+		cursor: wait;
+	}
+
+	.newsletter-message {
+		margin-top: var(--spacing-3);
+		font-size: var(--font-size-sm);
+	}
+
+	.newsletter-message[data-state="ok"] {
+		color: var(--color-brand);
+	}
+
+	.newsletter-message[data-state="err"] {
+		color: #ef4444;
+	}
+
+	.newsletter-fineprint {
+		margin-top: var(--spacing-8);
+		font-size: var(--font-size-sm);
+		color: var(--color-muted);
+		text-align: center;
+		line-height: var(--leading-relaxed);
+	}
+
+	@media (max-width: 560px) {
+		.newsletter-input-row {
+			flex-direction: column;
+		}
+	}
+</style>
