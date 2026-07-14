@@ -2,12 +2,12 @@
 	"$schema": "https://emdashcms.com/seed.schema.json",
 	"version": "1",
 	"meta": {
-		"name": "حديث المحبرة",
+		"name": "أسفار العابرين",
 		"description": "قصص قصيرة وخواطر أدبية بالعربية",
-		"author": "حديث المحبرة"
+		"author": "أسفار العابرين"
 	},
 	"settings": {
-		"title": "حديث المحبرة",
+		"title": "أسفار العابرين",
 		"tagline": "قصص قصيرة وخواطر أدبية تُنشر حين تنضج، لا حين يحين موعد النشر."
 	},
 	"collections": [

@@ -4,6 +4,7 @@ import { env } from "cloudflare:workers";
 import Base from "../layouts/Base.astro";
 import PostCard from "../components/PostCard.astro";
 import VisitorGlobe3D from "../components/VisitorGlobe3D.tsx";
+import NewsletterForm from "../components/NewsletterForm.astro";
 import { resolveBlogSiteIdentity } from "../utils/site-identity";
 import { getVisitCountsForIds } from "../utils/visits";
 
@@ -87,6 +88,18 @@ await Promise.all(
 			</section>
 		)
 	}
+
+	<section class="home-newsletter" aria-labelledby="home-newsletter-title">
+		<div class="home-newsletter-inner">
+			<h2 id="home-newsletter-title" class="home-newsletter-title">
+				لا تفوّت القصة القادمة
+			</h2>
+			<p class="home-newsletter-lede">
+				بريدٌ خفيف عند صدور كل قصة جديدة، لا نشرات دورية ولا محتوى ترويجي.
+			</p>
+			<NewsletterForm id="home-newsletter-form" />
+		</div>
+	</section>
 </Base>
 
 <style>
@@ -179,6 +192,33 @@ await Promise.all(
 		margin-inline: auto;
 		padding-inline: var(--spacing-6);
 		padding-block: var(--spacing-4) var(--spacing-16);
+	}
+
+	.home-newsletter {
+		background: var(--color-bg-subtle);
+		border-block: 1px solid var(--color-border-subtle);
+		padding-block: var(--spacing-16);
+		padding-inline: var(--spacing-6);
+	}
+
+	.home-newsletter-inner {
+		max-width: 560px;
+		margin-inline: auto;
+		text-align: center;
+	}
+
+	.home-newsletter-title {
+		font-size: clamp(1.75rem, 4vw, var(--font-size-3xl));
+		font-weight: 700;
+		letter-spacing: var(--tracking-tight);
+		margin-bottom: var(--spacing-3);
+	}
+
+	.home-newsletter-lede {
+		font-size: var(--font-size-base);
+		color: var(--color-text-secondary);
+		line-height: var(--leading-relaxed);
+		margin-bottom: var(--spacing-6);
 	}
 
 	.story-grid {

@@ -1,0 +1,195 @@
+---
+interface Props {
+	/** Unique form id -- required when more than one form is on the same page */
+	id?: string;
+	/** Optional label above the input (defaults to "البريد الإلكتروني") */
+	label?: string;
+	/** Text on the submit button (defaults to "اشتراك") */
+	submitLabel?: string;
+}
+
+const { id = "newsletter-form", label = "البريد الإلكتروني", submitLabel = "اشتراك" } =
+	Astro.props;
+
+const messageId = `${id}-message`;
+---
+
+<form
+	id={id}
+	class="nlform"
+	method="post"
+	action="/api/newsletter/subscribe"
+	novalidate
+	data-message-id={messageId}
+>
+	<label for={`${id}-email`} class="nlform-label">
+		{label}
+	</label>
+	<div class="nlform-row">
+		<input
+			id={`${id}-email`}
+			type="email"
+			name="email"
+			required
+			autocomplete="email"
+			placeholder="you@example.com"
+			class="nlform-input"
+			dir="ltr"
+		/>
+		<button type="submit" class="nlform-submit">
+			{submitLabel}
+		</button>
+	</div>
+	<p
+		id={messageId}
+		class="nlform-message"
+		role="status"
+		aria-live="polite"
+		hidden
+	></p>
+</form>
+
+<script>
+	// Wire every .nlform on the page so we can drop the component in
+	// multiple places (homepage, dedicated /newsletter, etc.) without
+	// touching this script.
+	document.querySelectorAll<HTMLFormElement>("form.nlform").forEach((form) => {
+		const messageId = form.dataset.messageId;
+		const message = messageId ? document.getElementById(messageId) : null;
+		const submit = form.querySelector<HTMLButtonElement>("button[type=submit]");
+		if (!submit) return;
+
+		function show(kind: "ok" | "err", text: string) {
+			if (!message) return;
+			message.hidden = false;
+			message.textContent = text;
+			message.dataset.state = kind;
+		}
+
+		form.addEventListener("submit", async (e) => {
+			e.preventDefault();
+			const emailInput = form.querySelector<HTMLInputElement>('input[name="email"]');
+			const email = emailInput?.value.trim() ?? "";
+			if (!email) {
+				show("err", "الرجاء إدخال بريد إلكتروني.");
+				return;
+			}
+
+			submit.disabled = true;
+			const previousLabel = submit.textContent;
+			submit.textContent = "جارٍ الإرسال…";
+
+			try {
+				const res = await fetch("/api/newsletter/subscribe", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ email }),
+				});
+				const body = (await res.json().catch(() => ({}))) as { status?: string };
+				if (res.ok && body.status === "created") {
+					show("ok", "تمّ الاشتراك. سنراسلك عند صدور القصة القادمة.");
+					if (emailInput) emailInput.value = "";
+				} else if (body.status === "already_subscribed") {
+					show("ok", "أنت مشترك مسبقاً.");
+				} else if (body.status === "invalid_email") {
+					show("err", "البريد الإلكتروني غير صالح.");
+				} else {
+					show("err", "تعذّر الاشتراك حالياً. حاول لاحقاً.");
+				}
+			} catch {
+				show("err", "تعذّر الاتصال. تحقّق من اتصال الإنترنت وحاول مجدّداً.");
+			} finally {
+				submit.disabled = false;
+				submit.textContent = previousLabel;
+			}
+		});
+	});
+</script>
+
+<style>
+	.nlform {
+		text-align: start;
+		width: 100%;
+	}
+
+	.nlform-label {
+		display: block;
+		font-size: var(--font-size-xs);
+		font-weight: 700;
+		letter-spacing: var(--tracking-wider);
+		text-transform: uppercase;
+		color: var(--color-muted);
+		margin-bottom: var(--spacing-2);
+	}
+
+	.nlform-row {
+		display: flex;
+		gap: var(--spacing-2);
+		align-items: stretch;
+	}
+
+	.nlform-input {
+		flex: 1;
+		padding-block: var(--spacing-3);
+		padding-inline: var(--spacing-4);
+		font-family: var(--font-body);
+		font-size: var(--font-size-base);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius);
+		background: var(--color-bg);
+		color: var(--color-text);
+	}
+
+	.nlform-input::placeholder {
+		color: var(--color-muted);
+	}
+
+	.nlform-input:focus {
+		outline: none;
+		border-color: var(--color-brand);
+		box-shadow: 0 0 0 3px var(--color-brand-ring);
+	}
+
+	.nlform-submit {
+		padding-block: var(--spacing-3);
+		padding-inline: var(--spacing-6);
+		font-family: var(--font-body);
+		font-size: var(--font-size-base);
+		font-weight: 700;
+		background: var(--color-brand);
+		color: var(--color-on-brand);
+		border: none;
+		border-radius: var(--radius);
+		cursor: pointer;
+		white-space: nowrap;
+		transition: background var(--transition-fast);
+	}
+
+	.nlform-submit:hover:not(:disabled) {
+		background: var(--color-brand-hover);
+	}
+
+	.nlform-submit:disabled {
+		opacity: 0.6;
+		cursor: wait;
+	}
+
+	.nlform-message {
+		margin-top: var(--spacing-3);
+		font-size: var(--font-size-sm);
+	}
+
+	.nlform-message[data-state="ok"] {
+		color: var(--color-brand);
+	}
+
+	.nlform-message[data-state="err"] {
+		color: #ef4444;
+	}
+
+	@media (max-width: 560px) {
+		.nlform-row {
+			flex-direction: column;
+		}
+	}
+</style>
