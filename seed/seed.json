@@ -2,12 +2,12 @@
 	"$schema": "https://emdashcms.com/seed.schema.json",
 	"version": "1",
 	"meta": {
-		"name": "أسفار العابرين",
+		"name": "غرائب الحكايا",
 		"description": "قصص قصيرة وخواطر أدبية بالعربية",
-		"author": "أسفار العابرين"
+		"author": "غرائب الحكايا"
 	},
 	"settings": {
-		"title": "أسفار العابرين",
+		"title": "غرائب الحكايا",
 		"tagline": "قصص قصيرة وخواطر أدبية تُنشر حين تنضج، لا حين يحين موعد النشر."
 	},
 	"collections": [

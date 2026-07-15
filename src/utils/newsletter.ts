@@ -137,7 +137,7 @@ interface ResendEnv {
 }
 
 const DEFAULT_FROM_EMAIL = "hello@othman-stories.com";
-const DEFAULT_FROM_NAME = "أسفار العابرين";
+const DEFAULT_FROM_NAME = "غرائب الحكايا";
 
 export async function sendWelcomeEmail(
 	env: ResendEnv,
@@ -169,7 +169,7 @@ export async function sendWelcomeEmail(
 			body: JSON.stringify({
 				from: `${fromName} <${fromEmail}>`,
 				to: [input.toEmail],
-				subject: "مرحباً بك في نشرة أسفار العابرين",
+				subject: "مرحباً بك في نشرة غرائب الحكايا",
 				html,
 				text,
 				// RFC 8058 one-click unsubscribe -- lets Gmail / Apple Mail
@@ -201,7 +201,7 @@ function renderWelcomeHtml(input: { siteOrigin: string; unsubscribeUrl: string }
 <tr><td align="center" style="padding:40px 16px;">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#141414;border:1px solid #262626;border-radius:12px;">
 <tr><td style="padding:32px 28px;text-align:right;">
-<h1 style="margin:0 0 12px;font-size:24px;font-weight:700;color:#fafafa;">أهلاً بك في نشرة أسفار العابرين</h1>
+<h1 style="margin:0 0 12px;font-size:24px;font-weight:700;color:#fafafa;">أهلاً بك في نشرة غرائب الحكايا</h1>
 <p style="margin:0 0 16px;font-size:15px;line-height:1.7;color:#d4d4d4;">
 شكراً لاشتراكك. سيصلك بريدٌ خفيف عند صدور كل قصة جديدة، لا نشرات دورية ولا محتوى ترويجي.
 </p>
@@ -214,7 +214,7 @@ function renderWelcomeHtml(input: { siteOrigin: string; unsubscribeUrl: string }
 </a>
 </p>
 <p style="margin:0;padding-top:24px;border-top:1px solid #262626;font-size:12px;color:#8a8a8a;line-height:1.7;">
-تلقّيت هذه الرسالة لأنك سجّلت بريدك في <a href="${input.siteOrigin}" style="color:#8a8a8a;">أسفار العابرين</a>.
+تلقّيت هذه الرسالة لأنك سجّلت بريدك في <a href="${input.siteOrigin}" style="color:#8a8a8a;">غرائب الحكايا</a>.
 لإلغاء الاشتراك في أي وقت، <a href="${input.unsubscribeUrl}" style="color:#8a8a8a;">اضغط هنا</a>.
 </p>
 </td></tr>
@@ -226,7 +226,7 @@ function renderWelcomeHtml(input: { siteOrigin: string; unsubscribeUrl: string }
 }
 
 function renderWelcomeText(input: { siteOrigin: string; unsubscribeUrl: string }): string {
-	return `أهلاً بك في نشرة أسفار العابرين
+	return `أهلاً بك في نشرة غرائب الحكايا
 
 شكراً لاشتراكك. سيصلك بريدٌ خفيف عند صدور كل قصة جديدة، لا نشرات دورية ولا محتوى ترويجي.
 
@@ -437,7 +437,7 @@ ${excerptBlock}
 </a>
 </p>
 <p style="margin:0;padding-top:24px;border-top:1px solid #262626;font-size:12px;color:#8a8a8a;line-height:1.7;">
-تلقّيت هذه الرسالة لأنك مشترك في نشرة أسفار العابرين.
+تلقّيت هذه الرسالة لأنك مشترك في نشرة غرائب الحكايا.
 لإلغاء الاشتراك، <a href="${input.unsubscribeUrl}" style="color:#8a8a8a;">اضغط هنا</a>.
 </p>
 </td></tr>

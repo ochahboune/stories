@@ -12,7 +12,7 @@ export interface BlogSiteIdentitySettings {
 	favicon?: MediaReference;
 }
 
-const DEFAULT_SITE_TITLE = "أسفار العابرين";
+const DEFAULT_SITE_TITLE = "غرائب الحكايا";
 const DEFAULT_SITE_TAGLINE =
 	"قصص قصيرة وخواطر أدبية تُنشر حين تنضج، لا حين يحين موعد النشر.";
 

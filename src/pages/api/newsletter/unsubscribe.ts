@@ -54,7 +54,7 @@ function renderPage(state: "ok" | "error", message: string): string {
 <head>
 	<meta charset="utf-8">
 	<meta name="viewport" content="width=device-width,initial-scale=1">
-	<title>إلغاء الاشتراك — أسفار العابرين</title>
+	<title>إلغاء الاشتراك — غرائب الحكايا</title>
 	<style>
 		body { margin:0; font-family: 'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif;
 			background:#0d0d0d; color:#e5e5e5; display:flex; align-items:center;
