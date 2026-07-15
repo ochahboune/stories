@@ -15,8 +15,8 @@ let bootstrapped = false;
 
 export async function ensureNewsletterSchema(db: D1Database): Promise<void> {
 	if (bootstrapped) return;
-	await db
-		.prepare(
+	await db.batch([
+		db.prepare(
 			`CREATE TABLE IF NOT EXISTS newsletter_subscribers (
 				email TEXT PRIMARY KEY,
 				subscribed_at INTEGER NOT NULL,
@@ -24,8 +24,19 @@ export async function ensureNewsletterSchema(db: D1Database): Promise<void> {
 				country TEXT,
 				unsubscribe_token TEXT NOT NULL DEFAULT ''
 			)`,
-		)
-		.run();
+		),
+		// Dedupe table: a post that's already been broadcast never fires
+		// again, so republishes (typo fix, tag change, etc.) don't spam.
+		db.prepare(
+			`CREATE TABLE IF NOT EXISTS newsletter_broadcasts (
+				post_id TEXT PRIMARY KEY,
+				sent_at INTEGER NOT NULL,
+				subscriber_count INTEGER NOT NULL DEFAULT 0,
+				success_count INTEGER NOT NULL DEFAULT 0,
+				fail_count INTEGER NOT NULL DEFAULT 0
+			)`,
+		),
+	]);
 	bootstrapped = true;
 }
 
@@ -224,4 +235,235 @@ function renderWelcomeText(input: { siteOrigin: string; unsubscribeUrl: string }
 --
 لإلغاء الاشتراك: ${input.unsubscribeUrl}
 `;
+}
+
+// ---------------------------------------------------------------------------
+// Broadcast on new post
+// ---------------------------------------------------------------------------
+
+interface PostForBroadcast {
+	id: string;
+	slug: string;
+	title: string;
+	excerpt: string | null;
+}
+
+interface BroadcastResult {
+	status: "sent" | "already_broadcast" | "no_subscribers" | "no_api_key";
+	subscriberCount: number;
+	sent: number;
+	failed: number;
+}
+
+const RESEND_BATCH_MAX = 100; // Resend caps /emails/batch at 100 messages per call
+
+/**
+ * Fetch the post from D1, all subscribers, and send each a "new story" email
+ * via Resend's batch endpoint. Idempotent: records the post_id in
+ * `newsletter_broadcasts` on first send and short-circuits re-publishes.
+ *
+ * Fails open when RESEND_API_KEY is missing (returns `no_api_key`) so the
+ * middleware's caller doesn't have to know about email state.
+ */
+export async function broadcastNewStory(
+	db: D1Database,
+	env: ResendEnv,
+	siteOrigin: string,
+	postId: string,
+): Promise<BroadcastResult> {
+	await ensureNewsletterSchema(db);
+
+	// Idempotency check first — cheap query, avoids a spam disaster if
+	// the middleware fires more than once for the same publish.
+	const already = await db
+		.prepare(`SELECT 1 FROM newsletter_broadcasts WHERE post_id = ?`)
+		.bind(postId)
+		.first();
+	if (already) {
+		return { status: "already_broadcast", subscriberCount: 0, sent: 0, failed: 0 };
+	}
+
+	const post = await db
+		.prepare(
+			`SELECT id, slug, title, excerpt
+			 FROM ec_posts
+			 WHERE id = ? AND status = 'published' AND deleted_at IS NULL`,
+		)
+		.bind(postId)
+		.first<PostForBroadcast>();
+	if (!post || !post.slug) {
+		return { status: "no_subscribers", subscriberCount: 0, sent: 0, failed: 0 };
+	}
+
+	const subscribersResult = await db
+		.prepare(`SELECT email, unsubscribe_token FROM newsletter_subscribers`)
+		.all<{ email: string; unsubscribe_token: string }>();
+	const subscribers = subscribersResult.results ?? [];
+
+	if (subscribers.length === 0) {
+		// Still record it so a later subscribe doesn't retroactively get
+		// spammed if we ever re-run for historical posts.
+		await recordBroadcast(db, postId, 0, 0, 0);
+		return { status: "no_subscribers", subscriberCount: 0, sent: 0, failed: 0 };
+	}
+
+	if (!env.RESEND_API_KEY) {
+		console.warn(
+			"[newsletter] RESEND_API_KEY not set — broadcast for post",
+			postId,
+			"skipped;",
+			subscribers.length,
+			"subscribers waited",
+		);
+		return {
+			status: "no_api_key",
+			subscriberCount: subscribers.length,
+			sent: 0,
+			failed: 0,
+		};
+	}
+
+	const fromEmail = env.NEWSLETTER_FROM_EMAIL || DEFAULT_FROM_EMAIL;
+	const fromName = env.NEWSLETTER_FROM_NAME || DEFAULT_FROM_NAME;
+	const from = `${fromName} <${fromEmail}>`;
+	const postUrl = `${siteOrigin}/posts/${post.slug}`;
+	const subject = `[${fromName}] ${post.title}`;
+
+	let sent = 0;
+	let failed = 0;
+
+	for (let i = 0; i < subscribers.length; i += RESEND_BATCH_MAX) {
+		const chunk = subscribers.slice(i, i + RESEND_BATCH_MAX);
+		const batch = chunk.map((sub) => {
+			const unsubscribeUrl = `${siteOrigin}/api/newsletter/unsubscribe?token=${sub.unsubscribe_token}`;
+			return {
+				from,
+				to: [sub.email],
+				subject,
+				html: renderBroadcastHtml({
+					title: post.title,
+					excerpt: post.excerpt,
+					postUrl,
+					siteOrigin,
+					unsubscribeUrl,
+				}),
+				text: renderBroadcastText({
+					title: post.title,
+					excerpt: post.excerpt,
+					postUrl,
+					unsubscribeUrl,
+				}),
+				headers: {
+					"List-Unsubscribe": `<${unsubscribeUrl}>`,
+					"List-Unsubscribe-Post": "List-Unsubscribe=One-Click",
+				},
+			};
+		});
+
+		try {
+			const res = await fetch("https://api.resend.com/emails/batch", {
+				method: "POST",
+				headers: {
+					Authorization: `Bearer ${env.RESEND_API_KEY}`,
+					"Content-Type": "application/json",
+				},
+				body: JSON.stringify(batch),
+			});
+			if (res.ok) {
+				sent += chunk.length;
+			} else {
+				failed += chunk.length;
+				const errText = await res.text().catch(() => "");
+				console.error(
+					"[newsletter] Resend batch failed:",
+					res.status,
+					errText.slice(0, 500),
+				);
+			}
+		} catch (err) {
+			failed += chunk.length;
+			console.error("[newsletter] Resend batch threw:", err);
+		}
+	}
+
+	await recordBroadcast(db, postId, subscribers.length, sent, failed);
+	return { status: "sent", subscriberCount: subscribers.length, sent, failed };
+}
+
+async function recordBroadcast(
+	db: D1Database,
+	postId: string,
+	subscriberCount: number,
+	successCount: number,
+	failCount: number,
+): Promise<void> {
+	await db
+		.prepare(
+			`INSERT INTO newsletter_broadcasts
+				(post_id, sent_at, subscriber_count, success_count, fail_count)
+			 VALUES (?, ?, ?, ?, ?)
+			 ON CONFLICT(post_id) DO NOTHING`,
+		)
+		.bind(postId, Date.now(), subscriberCount, successCount, failCount)
+		.run();
+}
+
+interface BroadcastRenderInput {
+	title: string;
+	excerpt: string | null;
+	postUrl: string;
+	siteOrigin?: string;
+	unsubscribeUrl: string;
+}
+
+function renderBroadcastHtml(input: BroadcastRenderInput): string {
+	const excerptBlock = input.excerpt
+		? `<p style="margin:0 0 24px;font-size:15px;line-height:1.9;color:#d4d4d4;">${escapeHtml(input.excerpt)}</p>`
+		: "";
+	return `<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head>
+<body style="margin:0;padding:0;background:#0d0d0d;font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;color:#e5e5e5;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#0d0d0d;">
+<tr><td align="center" style="padding:40px 16px;">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:560px;background:#141414;border:1px solid #262626;border-radius:12px;">
+<tr><td style="padding:32px 28px;text-align:right;">
+<p style="margin:0 0 8px;font-size:12px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:#8a8a8a;">قصة جديدة</p>
+<h1 style="margin:0 0 16px;font-size:24px;font-weight:700;color:#fafafa;line-height:1.4;">${escapeHtml(input.title)}</h1>
+${excerptBlock}
+<p style="margin:0 0 32px;">
+<a href="${input.postUrl}" style="display:inline-block;padding:12px 24px;background:#0066cc;color:#ffffff;text-decoration:none;border-radius:6px;font-weight:700;font-size:14px;">
+اقرأ القصة
+</a>
+</p>
+<p style="margin:0;padding-top:24px;border-top:1px solid #262626;font-size:12px;color:#8a8a8a;line-height:1.7;">
+تلقّيت هذه الرسالة لأنك مشترك في نشرة أسفار العابرين.
+لإلغاء الاشتراك، <a href="${input.unsubscribeUrl}" style="color:#8a8a8a;">اضغط هنا</a>.
+</p>
+</td></tr>
+</table>
+</td></tr>
+</table>
+</body>
+</html>`;
+}
+
+function renderBroadcastText(input: BroadcastRenderInput): string {
+	const excerpt = input.excerpt ? `\n${input.excerpt}\n` : "";
+	return `قصة جديدة: ${input.title}
+${excerpt}
+اقرأ القصة: ${input.postUrl}
+
+--
+لإلغاء الاشتراك: ${input.unsubscribeUrl}
+`;
+}
+
+function escapeHtml(input: string): string {
+	return input
+		.replace(/&/g, "&amp;")
+		.replace(/</g, "&lt;")
+		.replace(/>/g, "&gt;")
+		.replace(/"/g, "&quot;")
+		.replace(/'/g, "&#39;");
 }
