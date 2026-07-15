@@ -14,15 +14,35 @@ interface DotsResponse {
 	dots: Array<{ lat: number; lon: number; country: string | null; ts: number }>;
 }
 
-const DIAMETER = 420;
+const MAX_DIAMETER = 420;
+const MIN_DIAMETER = 260;
 const AUTO_ROTATE_SPEED = 0.5;
 const POINT_COLOR = "#ef4444";
 const POINT_ALTITUDE = 0.02;
 
 export default function VisitorGlobe3D() {
+	const wrapRef = useRef<HTMLDivElement | null>(null);
 	const globeRef = useRef<GlobeMethods | undefined>(undefined);
 	const [dots, setDots] = useState<Dot[]>([]);
 	const [status, setStatus] = useState<string>("جارٍ التحميل…");
+	const [size, setSize] = useState<number>(MAX_DIAMETER);
+
+	// Responsive sizing: track the wrapper's available inline width and
+	// clamp the canvas to [MIN, MAX]. On phones this stops the fixed 420px
+	// canvas from bleeding past the viewport.
+	useEffect(() => {
+		const el = wrapRef.current;
+		if (!el) return;
+		const compute = () => {
+			const available = el.clientWidth || window.innerWidth || MAX_DIAMETER;
+			const next = Math.max(MIN_DIAMETER, Math.min(MAX_DIAMETER, Math.floor(available)));
+			setSize(next);
+		};
+		compute();
+		const ro = new ResizeObserver(compute);
+		ro.observe(el);
+		return () => ro.disconnect();
+	}, []);
 
 	useEffect(() => {
 		let cancelled = false;
@@ -66,18 +86,19 @@ export default function VisitorGlobe3D() {
 			controls.autoRotateSpeed = AUTO_ROTATE_SPEED;
 			controls.enableZoom = false;
 		}
-	}, []);
+	}, [size]);
 
 	return (
 		<div className="visitor-globe-3d">
 			<div
+				ref={wrapRef}
 				className="globe-canvas-wrap"
-				style={{ width: DIAMETER, height: DIAMETER }}
+				style={{ width: "100%", maxWidth: MAX_DIAMETER, height: size }}
 			>
 				<Globe
 					ref={globeRef}
-					width={DIAMETER}
-					height={DIAMETER}
+					width={size}
+					height={size}
 					backgroundColor="rgba(0,0,0,0)"
 					globeImageUrl="//unpkg.com/three-globe/example/img/earth-night.jpg"
 					bumpImageUrl="//unpkg.com/three-globe/example/img/earth-topology.png"

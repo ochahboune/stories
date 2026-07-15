@@ -43,11 +43,6 @@ await Promise.all(
 		<p class="hero-tagline">{siteTagline}</p>
 	</section>
 
-	<section class="globe-section" aria-labelledby="globe-title">
-		<h2 id="globe-title" class="section-heading">من أين يقرأنا الزوار</h2>
-		<VisitorGlobe3D client:only="react" />
-	</section>
-
 	{
 		posts.length === 0 ? (
 			<section class="empty-state">
@@ -88,6 +83,11 @@ await Promise.all(
 			</section>
 		)
 	}
+
+	<section class="globe-section" aria-labelledby="globe-title">
+		<h2 id="globe-title" class="section-heading">من أين يقرأنا الزوار</h2>
+		<VisitorGlobe3D client:only="react" />
+	</section>
 
 	<section class="home-newsletter" aria-labelledby="home-newsletter-title">
 		<div class="home-newsletter-inner">
@@ -291,14 +291,44 @@ await Promise.all(
 	}
 
 	@media (max-width: 600px) {
+		.hero {
+			padding-block: var(--spacing-10) var(--spacing-6);
+			padding-inline: var(--spacing-4);
+		}
+
+		.hero-tagline {
+			font-size: var(--font-size-base);
+		}
+
+		.globe-section {
+			padding-inline: var(--spacing-4);
+			padding-block: var(--spacing-6) var(--spacing-10);
+		}
+
 		.home-inner {
 			padding-block: var(--spacing-6) var(--spacing-12);
 			padding-inline: var(--spacing-4);
 		}
 
+		.section-header {
+			flex-direction: column;
+			align-items: flex-start;
+			gap: var(--spacing-2);
+			margin-bottom: var(--spacing-6);
+		}
+
 		.story-grid {
 			grid-template-columns: 1fr;
 			gap: var(--spacing-6);
+		}
+
+		.home-more {
+			margin-top: var(--spacing-10);
+		}
+
+		.home-newsletter {
+			padding-block: var(--spacing-10);
+			padding-inline: var(--spacing-4);
 		}
 	}
 </style>

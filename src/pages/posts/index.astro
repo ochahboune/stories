@@ -133,12 +133,17 @@ if (sort === "popular") {
 	}
 
 	.sort-option {
-		padding: var(--spacing-2) var(--spacing-4);
+		padding-block: var(--spacing-3);
+		padding-inline: var(--spacing-4);
 		font-size: var(--font-size-sm);
 		font-weight: 600;
 		color: var(--color-muted);
 		border-radius: calc(var(--radius) - 2px);
 		text-decoration: none;
+		min-height: 44px;
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
 		transition:
 			background var(--transition-fast),
 			color var(--transition-fast);

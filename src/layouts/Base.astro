@@ -321,6 +321,11 @@ const isLoggedIn = !!Astro.locals.user;
 					-webkit-font-smoothing: antialiased;
 					-moz-osx-font-smoothing: grayscale;
 					min-height: 100vh;
+					/* Safety net: if any embedded canvas / WebGL globe /
+					 * long inline URL sneaks past our own responsive
+					 * clamps, prevent the page from becoming
+					 * horizontally scrollable on mobile. */
+					overflow-x: hidden;
 				}
 
 				a:where(:not([class*="emdash"]):not([class*="ec-"])) {
