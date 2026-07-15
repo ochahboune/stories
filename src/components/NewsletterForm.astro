@@ -87,10 +87,10 @@ const messageId = `${id}-message`;
 				});
 				const body = (await res.json().catch(() => ({}))) as { status?: string };
 				if (res.ok && body.status === "created") {
-					show("ok", "تمّ الاشتراك. سنراسلك عند صدور القصة القادمة.");
+					show("ok", "تمّ حفظ بريدك. سنبدأ الإرسال حين تكتمل إعدادات النشرة.");
 					if (emailInput) emailInput.value = "";
 				} else if (body.status === "already_subscribed") {
-					show("ok", "أنت مشترك مسبقاً.");
+					show("ok", "بريدك محفوظ لدينا مسبقاً.");
 				} else if (body.status === "invalid_email") {
 					show("err", "البريد الإلكتروني غير صالح.");
 				} else {
@@ -108,7 +108,10 @@ const messageId = `${id}-message`;
 
 <style>
 	.nlform {
-		text-align: start;
+		/* Inherit alignment from the parent so a centered container
+		 * (homepage CTA, /newsletter page) actually centers the label,
+		 * input group, and status message. */
+		text-align: inherit;
 		width: 100%;
 	}
 
@@ -190,6 +193,17 @@ const messageId = `${id}-message`;
 	@media (max-width: 560px) {
 		.nlform-row {
 			flex-direction: column;
+		}
+
+		/* Stacked: the button should span the same visual width as the
+		 * input, otherwise it reads as awkwardly left-aligned inside a
+		 * centered container. */
+		.nlform-submit {
+			width: 100%;
+		}
+
+		.nlform-message {
+			text-align: center;
 		}
 	}
 </style>
