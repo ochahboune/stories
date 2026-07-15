@@ -2,6 +2,7 @@ import { defineMiddleware } from "astro:middleware";
 import { after } from "emdash";
 import { env } from "cloudflare:workers";
 import { findAndBroadcastPending } from "./utils/newsletter";
+import { ensureAllPostSlugs } from "./utils/slug";
 
 /**
  * Publish detector.
@@ -40,6 +41,12 @@ export const onRequest = defineMiddleware(async (context, next) => {
 	const siteOrigin = context.url.origin;
 	after(async () => {
 		try {
+			// Backfill Latin slugs first so any downstream broadcast email
+			// links to /posts/{latin-slug} instead of /posts/{ULID}.
+			const slugs = await ensureAllPostSlugs(env.DB);
+			for (const s of slugs) {
+				console.log(`[slug] auto-set ${s.id}: "${s.title}" → "${s.slug}"`);
+			}
 			const results = await findAndBroadcastPending(
 				env.DB,
 				env as unknown as ResendEnv,
@@ -51,7 +58,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
 				);
 			}
 		} catch (err) {
-			console.error("[newsletter] middleware broadcast check failed:", err);
+			console.error("[newsletter] middleware post-process failed:", err);
 		}
 	});
 

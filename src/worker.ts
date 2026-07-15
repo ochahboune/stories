@@ -10,6 +10,7 @@
 
 import emdashWorker from "@emdash-cms/cloudflare/worker";
 import { findAndBroadcastPending } from "./utils/newsletter";
+import { ensureAllPostSlugs } from "./utils/slug";
 
 export { PluginBridge } from "@emdash-cms/cloudflare/worker";
 
@@ -34,6 +35,12 @@ export default {
 		ctx.waitUntil(
 			(async () => {
 				try {
+					const slugs = await ensureAllPostSlugs(env.DB);
+					for (const s of slugs) {
+						console.log(
+							`[slug cron] auto-set ${s.id}: "${s.title}" → "${s.slug}"`,
+						);
+					}
 					const results = await findAndBroadcastPending(env.DB, env, siteOrigin);
 					for (const r of results) {
 						console.log(
@@ -41,7 +48,7 @@ export default {
 						);
 					}
 				} catch (err) {
-					console.error("[newsletter cron] broadcast check failed:", err);
+					console.error("[newsletter cron] post-process failed:", err);
 				}
 			})(),
 		);
