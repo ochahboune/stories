@@ -1,22 +1,28 @@
 import { defineMiddleware } from "astro:middleware";
 import { after } from "emdash";
 import { env } from "cloudflare:workers";
-import { broadcastNewStory } from "./utils/newsletter";
+import { findAndBroadcastPending } from "./utils/newsletter";
 
 /**
  * Publish detector.
  *
- * EmDash's publish route is POST /_emdash/api/content/{collection}/{id}/publish.
- * We let it run untouched, then if the response is a success we fire the
- * subscriber broadcast via `after()` so the response returns immediately
- * and Cloudflare's `waitUntil` carries the outbound Resend calls after the
- * publish response is already on its way back to the admin UI.
+ * The admin UI can reach "published" state through at least three URLs:
+ *   POST   /_emdash/api/content/posts             (create-as-published)
+ *   POST   /_emdash/api/content/posts/{id}/publish (dedicated publish)
+ *   PATCH  /_emdash/api/content/posts/{id}         (update status→published)
  *
- * Broadcast is idempotent (newsletter_broadcasts table dedupes by post_id),
- * so re-publishes of the same post never spam subscribers a second time.
+ * Rather than trying to enumerate every path + payload shape, we treat any
+ * successful write to the posts collection as "something may have just
+ * become newly-published" and delegate to findAndBroadcastPending, which
+ * queries D1 for posts NOT yet in newsletter_broadcasts and handles the
+ * fanout. Idempotent, so extra invocations are cheap.
+ *
+ * The broadcast runs via emdash's after() → Cloudflare waitUntil, so the
+ * admin UI's publish response returns immediately.
  */
 
-const PUBLISH_ROUTE_RE = /^\/_emdash\/api\/content\/posts\/([^/]+)\/publish\/?$/;
+const POSTS_WRITE_RE = /^\/_emdash\/api\/content\/posts(?:\/.*)?\/?$/;
+const WRITE_METHODS = new Set(["POST", "PATCH", "PUT"]);
 
 interface ResendEnv {
 	RESEND_API_KEY?: string;
@@ -27,28 +33,25 @@ interface ResendEnv {
 export const onRequest = defineMiddleware(async (context, next) => {
 	const response = await next();
 
-	if (context.request.method !== "POST") return response;
+	if (!WRITE_METHODS.has(context.request.method)) return response;
 	if (!response.ok) return response;
-
-	const match = PUBLISH_ROUTE_RE.exec(context.url.pathname);
-	if (!match) return response;
-	const postId = match[1];
-	if (!postId) return response;
+	if (!POSTS_WRITE_RE.test(context.url.pathname)) return response;
 
 	const siteOrigin = context.url.origin;
 	after(async () => {
 		try {
-			const result = await broadcastNewStory(
+			const results = await findAndBroadcastPending(
 				env.DB,
 				env as unknown as ResendEnv,
 				siteOrigin,
-				postId,
 			);
-			console.log(
-				`[newsletter] broadcast post ${postId}: status=${result.status}, subscribers=${result.subscriberCount}, sent=${result.sent}, failed=${result.failed}`,
-			);
+			for (const r of results) {
+				console.log(
+					`[newsletter] broadcast ${r.postId}: status=${r.status}, sent=${r.sent}, failed=${r.failed}`,
+				);
+			}
 		} catch (err) {
-			console.error("[newsletter] broadcast threw for post", postId, err);
+			console.error("[newsletter] middleware broadcast check failed:", err);
 		}
 	});
 

@@ -291,8 +291,19 @@ export async function broadcastNewStory(
 		)
 		.bind(postId)
 		.first<PostForBroadcast>();
-	if (!post || !post.slug) {
+	if (!post) {
 		return { status: "no_subscribers", subscriberCount: 0, sent: 0, failed: 0 };
+	}
+	// If the author didn't set a Latin slug, fall back to the ULID.
+	// Both /posts/{slug} and /posts/{ULID} resolve, so the email still
+	// links to a real page — just uglier for the reader.
+	const urlSlug = post.slug ?? post.id;
+	if (!post.slug) {
+		console.warn(
+			"[newsletter] Broadcasting post",
+			postId,
+			"with ULID URL — no slug set",
+		);
 	}
 
 	const subscribersResult = await db
@@ -326,7 +337,7 @@ export async function broadcastNewStory(
 	const fromEmail = env.NEWSLETTER_FROM_EMAIL || DEFAULT_FROM_EMAIL;
 	const fromName = env.NEWSLETTER_FROM_NAME || DEFAULT_FROM_NAME;
 	const from = `${fromName} <${fromEmail}>`;
-	const postUrl = `${siteOrigin}/posts/${post.slug}`;
+	const postUrl = `${siteOrigin}/posts/${urlSlug}`;
 	const subject = `[${fromName}] ${post.title}`;
 
 	let sent = 0;
@@ -388,6 +399,49 @@ export async function broadcastNewStory(
 
 	await recordBroadcast(db, postId, subscribers.length, sent, failed);
 	return { status: "sent", subscriberCount: subscribers.length, sent, failed };
+}
+
+/**
+ * Find published posts that never appear in newsletter_broadcasts and
+ * fire a broadcast for each. Runs on any successful write to the posts
+ * collection AND on the every-minute cron so a missed URL pattern in
+ * the admin UI can never permanently lose a broadcast.
+ */
+export async function findAndBroadcastPending(
+	db: D1Database,
+	env: ResendEnv,
+	siteOrigin: string,
+): Promise<Array<{ postId: string; status: string; sent: number; failed: number }>> {
+	await ensureNewsletterSchema(db);
+	const pending = await db
+		.prepare(
+			`SELECT p.id
+			 FROM ec_posts p
+			 LEFT JOIN newsletter_broadcasts nb ON nb.post_id = p.id
+			 WHERE p.status = 'published'
+			 AND p.deleted_at IS NULL
+			 AND p.published_at IS NOT NULL
+			 AND nb.post_id IS NULL
+			 ORDER BY p.published_at ASC`,
+		)
+		.all<{ id: string }>();
+
+	const results: Array<{
+		postId: string;
+		status: string;
+		sent: number;
+		failed: number;
+	}> = [];
+	for (const row of pending.results ?? []) {
+		const result = await broadcastNewStory(db, env, siteOrigin, row.id);
+		results.push({
+			postId: row.id,
+			status: result.status,
+			sent: result.sent,
+			failed: result.failed,
+		});
+	}
+	return results;
 }
 
 async function recordBroadcast(
